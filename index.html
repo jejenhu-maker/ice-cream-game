@@ -1,0 +1,839 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, maximum-scale=1.0">
+    <title>🍦 Ice Cream Stack!</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { overflow: hidden; background: #000; font-family: 'Segoe UI', 'Microsoft JhengHei', Arial, sans-serif; touch-action: none; }
+        canvas { display: block; }
+        #hud { position: fixed; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 10; }
+        #score-display {
+            position: absolute; top: 20px; left: 50%; transform: translateX(-50%);
+            font-size: 32px; font-weight: bold; color: #fff;
+            text-shadow: 2px 2px 8px rgba(0,0,0,0.5), 0 0 20px rgba(255,182,193,0.6);
+            letter-spacing: 2px;
+        }
+        #flavor-label {
+            position: absolute; top: 65px; left: 50%; transform: translateX(-50%);
+            font-size: 18px; color: #ffe4e1; opacity: 0.9;
+            text-shadow: 1px 1px 4px rgba(0,0,0,0.4);
+            transition: opacity 0.3s;
+        }
+        #tap-hint {
+            position: absolute; bottom: 60px; left: 50%; transform: translateX(-50%);
+            font-size: 22px; color: #fff; opacity: 0.8;
+            text-shadow: 1px 1px 6px rgba(0,0,0,0.5);
+            animation: pulse 1.5s ease-in-out infinite;
+            pointer-events: none;
+        }
+        @keyframes pulse {
+            0%, 100% { opacity: 0.5; transform: translateX(-50%) scale(1); }
+            50% { opacity: 1; transform: translateX(-50%) scale(1.05); }
+        }
+        #milestone {
+            position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%) scale(0);
+            font-size: 48px; color: #FFD700; font-weight: bold;
+            text-shadow: 0 0 30px rgba(255,215,0,0.8), 0 0 60px rgba(255,100,100,0.4);
+            pointer-events: none; transition: transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275), opacity 0.3s;
+            opacity: 0;
+        }
+        #title-screen {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: 100;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            background: linear-gradient(135deg, #fce4ec 0%, #f8bbd0 30%, #e1bee7 60%, #b3e5fc 100%);
+            cursor: pointer;
+        }
+        #title-screen h1 {
+            font-size: 64px; margin-bottom: 10px;
+            background: linear-gradient(45deg, #e91e63, #9c27b0, #2196f3);
+            -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+            text-shadow: none; filter: drop-shadow(2px 4px 6px rgba(0,0,0,0.2));
+        }
+        #title-screen .emoji-title { font-size: 80px; margin-bottom: 20px; }
+        #title-screen .subtitle { font-size: 20px; color: #666; margin-bottom: 40px; }
+        #title-screen .start-btn {
+            font-size: 28px; padding: 15px 50px; border: none; border-radius: 50px;
+            background: linear-gradient(135deg, #ff6b9d, #c44569);
+            color: #fff; cursor: pointer; font-weight: bold; letter-spacing: 3px;
+            box-shadow: 0 8px 25px rgba(196,69,105,0.4);
+            animation: pulse 2s ease-in-out infinite;
+            pointer-events: auto;
+        }
+        #title-screen .start-btn:hover { transform: scale(1.05); }
+    </style>
+    <script type="importmap">
+    {
+        "imports": {
+            "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+            "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+        }
+    }
+    </script>
+</head>
+<body>
+    <div id="title-screen">
+        <div class="emoji-title">🍦</div>
+        <h1>Ice Cream Stack!</h1>
+        <div class="subtitle">點一下，疊一球！看你能疊多高？</div>
+        <button class="start-btn" id="start-btn">開始玩！</button>
+    </div>
+    <div id="hud">
+        <div id="score-display">🍦 0 球</div>
+        <div id="flavor-label"></div>
+        <div id="tap-hint">👆 點擊畫面加冰淇淋！</div>
+        <div id="milestone"></div>
+    </div>
+    <script type="module">
+    import * as THREE from 'three';
+    import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+    import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+    import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+    import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+    import { FXAAShader } from 'three/addons/shaders/FXAAShader.js';
+
+    // ============================================================
+    // CONSTANTS
+    // ============================================================
+    const CONE_BASE_Y = -3.5;
+    const CONE_HEIGHT = 2.8;
+    const CONE_RADIUS_BOTTOM = 0.15;
+    const CONE_RADIUS_TOP = 1.1;
+    const SCOOP_RADIUS = 0.85;
+    const SCOOP_SQUISH = 0.7; // Y scale to make scoops slightly flat
+    const SCOOP_STACK_HEIGHT = 0.55; // vertical spacing between scoops
+    const FIRST_SCOOP_Y = CONE_BASE_Y + CONE_HEIGHT - 0.3;
+    const MACHINE_Y = 6.0;
+    const DROP_SPEED = 12.0;
+    const WOBBLE_AMOUNT = 0.08;
+    const WOBBLE_SPEED = 3.0;
+    const CAM_FOLLOW_SPEED = 2.0;
+    const CAM_BASE_Y = 1.5;
+    const CAM_DISTANCE = 9;
+    const PARTICLE_COUNT = 40;
+    const CONFETTI_COUNT = 60;
+
+    const FLAVORS = [
+        { name: '草莓', color: 0xff6b8a, emissive: 0x330011 },
+        { name: '巧克力', color: 0x8B4513, emissive: 0x1a0a00 },
+        { name: '香草', color: 0xFFF8DC, emissive: 0x222200 },
+        { name: '抹茶', color: 0x7CCD7C, emissive: 0x002200 },
+        { name: '藍莓', color: 0x7B68EE, emissive: 0x110033 },
+        { name: '芒果', color: 0xFFB347, emissive: 0x221100 },
+        { name: '薄荷巧克力', color: 0x98FB98, emissive: 0x003300 },
+        { name: '葡萄', color: 0x9370DB, emissive: 0x110022 },
+        { name: '蜜桃', color: 0xFFDAB9, emissive: 0x221100 },
+        { name: '棉花糖', color: 0xFFB6C1, emissive: 0x220011 },
+        { name: '檸檬', color: 0xFFF44F, emissive: 0x222200 },
+        { name: '彩虹', color: 0xFF69B4, emissive: 0x220022 },
+    ];
+
+    const MILESTONES = [5, 10, 15, 20, 30, 50, 100];
+    const MILESTONE_MSGS = ['好棒！🎉', '太厲害了！🌟', '冰淇淋大師！👑', '不可思議！🚀', '傳說級！🏆', '宇宙最高！🌌', '？！？！🤯'];
+
+    // ============================================================
+    // GAME STATE
+    // ============================================================
+    let scoopCount = 0;
+    let scoops = [];
+    let dropping = null; // { mesh, targetY, flavor }
+    let canDrop = true;
+    let gameStarted = false;
+    let cameraTargetY = CAM_BASE_Y;
+    let particles = [];
+    let confettis = [];
+    let wobbleTime = 0;
+    let machineGroup;
+    let nozzleTip;
+    let coneGroup;
+    let dripMesh = null;
+    let dripProgress = 0;
+    let audioCtx;
+
+    // ============================================================
+    // SCENE SETUP
+    // ============================================================
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.3;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    document.body.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    scene.fog = new THREE.FogExp2(0xfce4ec, 0.015);
+
+    const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 100);
+    camera.position.set(0, CAM_BASE_Y, CAM_DISTANCE);
+    camera.lookAt(0, CAM_BASE_Y, 0);
+
+    // ============================================================
+    // SKY DOME
+    // ============================================================
+    const skyGeo = new THREE.SphereGeometry(50, 32, 32);
+    const skyMat = new THREE.ShaderMaterial({
+        side: THREE.BackSide,
+        uniforms: {
+            topColor: { value: new THREE.Color(0x89CFF0) },
+            bottomColor: { value: new THREE.Color(0xfce4ec) },
+        },
+        vertexShader: `
+            varying vec3 vWorldPosition;
+            void main() {
+                vec4 worldPos = modelMatrix * vec4(position, 1.0);
+                vWorldPosition = worldPos.xyz;
+                gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+            }
+        `,
+        fragmentShader: `
+            uniform vec3 topColor;
+            uniform vec3 bottomColor;
+            varying vec3 vWorldPosition;
+            void main() {
+                float h = normalize(vWorldPosition).y;
+                float t = smoothstep(-0.1, 0.5, h);
+                gl_FragColor = vec4(mix(bottomColor, topColor, t), 1.0);
+            }
+        `,
+    });
+    scene.add(new THREE.Mesh(skyGeo, skyMat));
+
+    // ============================================================
+    // LIGHTING
+    // ============================================================
+    const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+    scene.add(ambientLight);
+
+    const hemiLight = new THREE.HemisphereLight(0x89CFF0, 0xfce4ec, 0.5);
+    scene.add(hemiLight);
+
+    const keyLight = new THREE.DirectionalLight(0xfff5e6, 2.5);
+    keyLight.position.set(5, 10, 7);
+    keyLight.castShadow = true;
+    keyLight.shadow.mapSize.set(2048, 2048);
+    keyLight.shadow.camera.left = -8;
+    keyLight.shadow.camera.right = 8;
+    keyLight.shadow.camera.top = 15;
+    keyLight.shadow.camera.bottom = -5;
+    keyLight.shadow.normalBias = 0.02;
+    scene.add(keyLight);
+
+    const fillLight = new THREE.DirectionalLight(0xc4e0ff, 0.8);
+    fillLight.position.set(-4, 6, -3);
+    scene.add(fillLight);
+
+    const rimLight = new THREE.DirectionalLight(0xffd0e0, 1.0);
+    rimLight.position.set(0, 3, -8);
+    scene.add(rimLight);
+
+    // ============================================================
+    // POST-PROCESSING
+    // ============================================================
+    const composer = new EffectComposer(renderer);
+    composer.addPass(new RenderPass(scene, camera));
+
+    const bloomPass = new UnrealBloomPass(
+        new THREE.Vector2(window.innerWidth, window.innerHeight), 0.3, 0.4, 0.85
+    );
+    composer.addPass(bloomPass);
+
+    const fxaaPass = new ShaderPass(FXAAShader);
+    fxaaPass.uniforms['resolution'].value.set(1 / window.innerWidth, 1 / window.innerHeight);
+    composer.addPass(fxaaPass);
+
+    // ============================================================
+    // ASSET FACTORIES
+    // ============================================================
+
+    function createCone() {
+        const group = new THREE.Group();
+        // Waffle cone
+        const coneGeo = new THREE.ConeGeometry(CONE_RADIUS_TOP, CONE_HEIGHT, 16, 1, true);
+        const coneMat = new THREE.MeshPhysicalMaterial({
+            color: 0xD2A060,
+            roughness: 0.7,
+            metalness: 0.0,
+            side: THREE.DoubleSide,
+        });
+        const coneMesh = new THREE.Mesh(coneGeo, coneMat);
+        coneMesh.position.y = CONE_BASE_Y + CONE_HEIGHT / 2;
+        coneMesh.castShadow = true;
+        coneMesh.receiveShadow = true;
+        group.add(coneMesh);
+
+        // Waffle cross-hatch lines (decorative rings)
+        for (let i = 0; i < 4; i++) {
+            const ringGeo = new THREE.TorusGeometry(
+                CONE_RADIUS_BOTTOM + (CONE_RADIUS_TOP - CONE_RADIUS_BOTTOM) * (i + 1) / 5,
+                0.02, 4, 16
+            );
+            const ringMat = new THREE.MeshPhysicalMaterial({ color: 0xC08030, roughness: 0.8 });
+            const ring = new THREE.Mesh(ringGeo, ringMat);
+            ring.position.y = CONE_BASE_Y + CONE_HEIGHT * (i + 1) / 5;
+            ring.rotation.x = Math.PI / 2;
+            group.add(ring);
+        }
+
+        // Cone bottom tip (closed)
+        const tipGeo = new THREE.SphereGeometry(CONE_RADIUS_BOTTOM + 0.02, 8, 8, 0, Math.PI * 2, 0, Math.PI / 2);
+        const tipMesh = new THREE.Mesh(tipGeo, coneMat);
+        tipMesh.position.y = CONE_BASE_Y;
+        tipMesh.rotation.x = Math.PI;
+        group.add(tipMesh);
+
+        return group;
+    }
+
+    function createMachine() {
+        const group = new THREE.Group();
+
+        // Main body
+        const bodyGeo = new THREE.BoxGeometry(3.5, 2.2, 2);
+        const bodyMat = new THREE.MeshPhysicalMaterial({
+            color: 0xf5f5f5, metalness: 0.3, roughness: 0.2,
+        });
+        const body = new THREE.Mesh(bodyGeo, bodyMat);
+        body.castShadow = true;
+        group.add(body);
+
+        // Top rounded part
+        const topGeo = new THREE.CylinderGeometry(1.2, 1.75, 0.8, 16);
+        const topMat = new THREE.MeshPhysicalMaterial({
+            color: 0xff8fa0, metalness: 0.2, roughness: 0.3,
+        });
+        const top = new THREE.Mesh(topGeo, topMat);
+        top.position.y = 1.5;
+        top.castShadow = true;
+        group.add(top);
+
+        // Display panel
+        const panelGeo = new THREE.BoxGeometry(1.5, 0.6, 0.1);
+        const panelMat = new THREE.MeshPhysicalMaterial({
+            color: 0x333344, metalness: 0.5, roughness: 0.1,
+            emissive: 0x111122, emissiveIntensity: 0.5,
+        });
+        const panel = new THREE.Mesh(panelGeo, panelMat);
+        panel.position.set(0, 0.3, 1.05);
+        group.add(panel);
+
+        // Buttons
+        const btnColors = [0xff4444, 0x44ff44, 0x4444ff];
+        for (let i = 0; i < 3; i++) {
+            const btnGeo = new THREE.CylinderGeometry(0.12, 0.12, 0.1, 12);
+            const btnMat = new THREE.MeshPhysicalMaterial({
+                color: btnColors[i], emissive: btnColors[i], emissiveIntensity: 0.8,
+                metalness: 0.5, roughness: 0.3,
+            });
+            const btn = new THREE.Mesh(btnGeo, btnMat);
+            btn.position.set(-0.4 + i * 0.4, -0.3, 1.05);
+            btn.rotation.x = Math.PI / 2;
+            group.add(btn);
+        }
+
+        // Nozzle
+        const nozzleGeo = new THREE.CylinderGeometry(0.2, 0.35, 0.8, 12);
+        const nozzleMat = new THREE.MeshPhysicalMaterial({
+            color: 0xdddddd, metalness: 0.8, roughness: 0.1,
+        });
+        const nozzle = new THREE.Mesh(nozzleGeo, nozzleMat);
+        nozzle.position.set(0, -1.5, 0);
+        group.add(nozzle);
+
+        // Nozzle tip (drip point)
+        const tipGeo = new THREE.SphereGeometry(0.15, 8, 8);
+        const tipMat = new THREE.MeshPhysicalMaterial({
+            color: 0xcccccc, metalness: 0.8, roughness: 0.1,
+        });
+        const tip = new THREE.Mesh(tipGeo, tipMat);
+        tip.position.set(0, -1.95, 0);
+        group.add(tip);
+
+        // Store nozzle tip world position reference
+        nozzleTip = tip;
+
+        return group;
+    }
+
+    function createScoop(flavor) {
+        const group = new THREE.Group();
+
+        // Main scoop sphere (slightly squished)
+        const scoopGeo = new THREE.SphereGeometry(SCOOP_RADIUS, 24, 16);
+        const scoopMat = new THREE.MeshPhysicalMaterial({
+            color: flavor.color,
+            emissive: flavor.emissive,
+            emissiveIntensity: 0.3,
+            roughness: 0.4,
+            metalness: 0.05,
+            clearcoat: 0.6,
+            clearcoatRoughness: 0.2,
+        });
+        const scoopMesh = new THREE.Mesh(scoopGeo, scoopMat);
+        scoopMesh.scale.y = SCOOP_SQUISH;
+        scoopMesh.castShadow = true;
+        scoopMesh.receiveShadow = true;
+        group.add(scoopMesh);
+
+        // Small bumps for texture
+        for (let i = 0; i < 5; i++) {
+            const bumpGeo = new THREE.SphereGeometry(0.12 + Math.random() * 0.1, 8, 6);
+            const bump = new THREE.Mesh(bumpGeo, scoopMat);
+            const theta = Math.random() * Math.PI * 2;
+            const phi = Math.random() * Math.PI * 0.6 + 0.2;
+            bump.position.set(
+                Math.sin(phi) * Math.cos(theta) * SCOOP_RADIUS * 0.85,
+                Math.cos(phi) * SCOOP_RADIUS * SCOOP_SQUISH * 0.85,
+                Math.sin(phi) * Math.sin(theta) * SCOOP_RADIUS * 0.85
+            );
+            group.add(bump);
+        }
+
+        // Specular highlight dot (cherry-like gleam)
+        const gleamGeo = new THREE.SphereGeometry(0.08, 6, 6);
+        const gleamMat = new THREE.MeshPhysicalMaterial({
+            color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 1.5,
+            transparent: true, opacity: 0.6,
+        });
+        const gleam = new THREE.Mesh(gleamGeo, gleamMat);
+        gleam.position.set(0.3, SCOOP_SQUISH * 0.5, 0.5);
+        group.add(gleam);
+
+        return group;
+    }
+
+    // Drip blob that forms at nozzle before dropping
+    function createDrip(flavor) {
+        const geo = new THREE.SphereGeometry(0.3, 12, 8);
+        const mat = new THREE.MeshPhysicalMaterial({
+            color: flavor.color,
+            emissive: flavor.emissive,
+            emissiveIntensity: 0.3,
+            roughness: 0.3,
+            clearcoat: 0.8,
+            transparent: true,
+            opacity: 0.9,
+        });
+        return new THREE.Mesh(geo, mat);
+    }
+
+    // ============================================================
+    // PARTICLE SYSTEM
+    // ============================================================
+    function spawnParticles(position, color, count = PARTICLE_COUNT) {
+        for (let i = 0; i < count; i++) {
+            const geo = new THREE.SphereGeometry(0.06 + Math.random() * 0.06, 6, 4);
+            const mat = new THREE.MeshPhysicalMaterial({
+                color: color,
+                emissive: color,
+                emissiveIntensity: 1.0,
+                transparent: true, opacity: 1,
+            });
+            const p = new THREE.Mesh(geo, mat);
+            p.position.copy(position);
+            const angle = Math.random() * Math.PI * 2;
+            const speed = 1.5 + Math.random() * 3;
+            const upSpeed = 2 + Math.random() * 4;
+            p.userData = {
+                vx: Math.cos(angle) * speed,
+                vy: upSpeed,
+                vz: Math.sin(angle) * speed,
+                life: 1.0,
+                decay: 0.8 + Math.random() * 0.8,
+            };
+            scene.add(p);
+            particles.push(p);
+        }
+    }
+
+    function spawnConfetti(position) {
+        const colors = [0xff6b8a, 0xFFD700, 0x7CCD7C, 0x7B68EE, 0xFFB347, 0xff69b4, 0x00bcd4];
+        for (let i = 0; i < CONFETTI_COUNT; i++) {
+            const geo = new THREE.BoxGeometry(0.15, 0.15, 0.02);
+            const mat = new THREE.MeshPhysicalMaterial({
+                color: colors[Math.floor(Math.random() * colors.length)],
+                emissive: 0x222222,
+                emissiveIntensity: 0.5,
+                metalness: 0.5,
+                roughness: 0.3,
+            });
+            const c = new THREE.Mesh(geo, mat);
+            c.position.copy(position);
+            const angle = Math.random() * Math.PI * 2;
+            const speed = 2 + Math.random() * 5;
+            c.userData = {
+                vx: Math.cos(angle) * speed,
+                vy: 4 + Math.random() * 6,
+                vz: Math.sin(angle) * speed,
+                rotSpeed: (Math.random() - 0.5) * 15,
+                life: 1.0,
+                decay: 0.3 + Math.random() * 0.3,
+            };
+            scene.add(c);
+            confettis.push(c);
+        }
+    }
+
+    function updateParticles(dt) {
+        for (let i = particles.length - 1; i >= 0; i--) {
+            const p = particles[i];
+            const d = p.userData;
+            d.vy -= 9.8 * dt;
+            p.position.x += d.vx * dt;
+            p.position.y += d.vy * dt;
+            p.position.z += d.vz * dt;
+            d.life -= d.decay * dt;
+            p.material.opacity = Math.max(0, d.life);
+            p.scale.setScalar(d.life);
+            if (d.life <= 0) {
+                scene.remove(p);
+                p.geometry.dispose();
+                p.material.dispose();
+                particles.splice(i, 1);
+            }
+        }
+        for (let i = confettis.length - 1; i >= 0; i--) {
+            const c = confettis[i];
+            const d = c.userData;
+            d.vy -= 5 * dt;
+            c.position.x += d.vx * dt;
+            c.position.y += d.vy * dt;
+            c.position.z += d.vz * dt;
+            c.rotation.x += d.rotSpeed * dt;
+            c.rotation.z += d.rotSpeed * 0.7 * dt;
+            d.life -= d.decay * dt;
+            c.material.opacity = Math.max(0, d.life);
+            if (d.life <= 0) {
+                scene.remove(c);
+                c.geometry.dispose();
+                c.material.dispose();
+                confettis.splice(i, 1);
+            }
+        }
+    }
+
+    // ============================================================
+    // AUDIO
+    // ============================================================
+    function initAudio() {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+    }
+
+    function playDripSound() {
+        if (!audioCtx) return;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(800, audioCtx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(400, audioCtx.currentTime + 0.15);
+        gain.gain.setValueAtTime(0.2, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.2);
+        osc.start(audioCtx.currentTime);
+        osc.stop(audioCtx.currentTime + 0.2);
+    }
+
+    function playSplatSound() {
+        if (!audioCtx) return;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(300, audioCtx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(100, audioCtx.currentTime + 0.1);
+        gain.gain.setValueAtTime(0.3, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.15);
+        osc.start(audioCtx.currentTime);
+        osc.stop(audioCtx.currentTime + 0.15);
+    }
+
+    function playMilestoneSound() {
+        if (!audioCtx) return;
+        const notes = [523, 659, 784, 1047];
+        notes.forEach((freq, i) => {
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.type = 'sine';
+            osc.frequency.value = freq;
+            const t = audioCtx.currentTime + i * 0.12;
+            gain.gain.setValueAtTime(0.15, t);
+            gain.gain.exponentialRampToValueAtTime(0.01, t + 0.3);
+            osc.start(t);
+            osc.stop(t + 0.3);
+        });
+    }
+
+    // ============================================================
+    // BUILD SCENE
+    // ============================================================
+    coneGroup = createCone();
+    scene.add(coneGroup);
+
+    machineGroup = createMachine();
+    machineGroup.position.y = MACHINE_Y;
+    scene.add(machineGroup);
+
+    // Decorative floor (faint, far below)
+    const floorGeo = new THREE.CircleGeometry(30, 32);
+    const floorMat = new THREE.MeshPhysicalMaterial({
+        color: 0xf8e0e8, roughness: 0.9, metalness: 0,
+    });
+    const floor = new THREE.Mesh(floorGeo, floorMat);
+    floor.rotation.x = -Math.PI / 2;
+    floor.position.y = CONE_BASE_Y - 1;
+    floor.receiveShadow = true;
+    scene.add(floor);
+
+    // Floating decorative sprinkles around scene
+    const sprinkleColors = [0xff6b8a, 0xFFD700, 0x7CCD7C, 0x7B68EE, 0xFFB347, 0xff69b4];
+    for (let i = 0; i < 30; i++) {
+        const sGeo = new THREE.CapsuleGeometry(0.05, 0.2, 4, 6);
+        const sMat = new THREE.MeshPhysicalMaterial({
+            color: sprinkleColors[i % sprinkleColors.length],
+            emissive: sprinkleColors[i % sprinkleColors.length],
+            emissiveIntensity: 0.5,
+        });
+        const s = new THREE.Mesh(sGeo, sMat);
+        const angle = Math.random() * Math.PI * 2;
+        const dist = 5 + Math.random() * 8;
+        s.position.set(Math.cos(angle) * dist, -2 + Math.random() * 12, Math.sin(angle) * dist);
+        s.rotation.set(Math.random() * Math.PI, Math.random() * Math.PI, Math.random() * Math.PI);
+        s.userData.floatOffset = Math.random() * Math.PI * 2;
+        s.userData.floatSpeed = 0.5 + Math.random() * 1;
+        s.userData.baseY = s.position.y;
+        scene.add(s);
+    }
+
+    // ============================================================
+    // GAME LOGIC
+    // ============================================================
+    function getNextScoopY() {
+        return FIRST_SCOOP_Y + scoopCount * SCOOP_STACK_HEIGHT;
+    }
+
+    function getRandomFlavor() {
+        return FLAVORS[Math.floor(Math.random() * FLAVORS.length)];
+    }
+
+    function dropScoop() {
+        if (!canDrop || dropping) return;
+
+        initAudio();
+        canDrop = false;
+
+        const flavor = getRandomFlavor();
+
+        // Show flavor name
+        const flavorLabel = document.getElementById('flavor-label');
+        flavorLabel.textContent = flavor.name + '口味！';
+        flavorLabel.style.opacity = '1';
+        setTimeout(() => flavorLabel.style.opacity = '0', 1200);
+
+        // Create drip blob at nozzle
+        dripMesh = createDrip(flavor);
+        const nozzleWorldPos = new THREE.Vector3();
+        nozzleTip.getWorldPosition(nozzleWorldPos);
+        dripMesh.position.copy(nozzleWorldPos);
+        dripMesh.scale.set(0.3, 0.3, 0.3);
+        scene.add(dripMesh);
+        dripProgress = 0;
+
+        playDripSound();
+
+        // Animate drip growing, then drop
+        const targetY = getNextScoopY();
+
+        dropping = {
+            phase: 'drip', // drip -> drop -> land
+            mesh: dripMesh,
+            flavor: flavor,
+            targetY: targetY,
+            timer: 0,
+            dripDuration: 0.4,
+        };
+    }
+
+    function onScoopLanded(flavor, targetY) {
+        // Remove drip, create full scoop
+        if (dripMesh) {
+            scene.remove(dripMesh);
+            dripMesh.geometry.dispose();
+            dripMesh.material.dispose();
+            dripMesh = null;
+        }
+
+        const scoop = createScoop(flavor);
+        scoop.position.set(0, targetY, 0);
+        scoop.scale.set(0.5, 0.2, 0.5);
+        scene.add(scoop);
+        scoops.push({ mesh: scoop, baseY: targetY, time: 0 });
+
+        // Squish animation
+        const startTime = performance.now();
+        function animSquish() {
+            const elapsed = (performance.now() - startTime) / 1000;
+            const t = Math.min(elapsed / 0.3, 1);
+            const ease = 1 - Math.pow(1 - t, 3);
+            const bounce = 1 + Math.sin(t * Math.PI * 2) * 0.15 * (1 - t);
+            scoop.scale.set(ease * bounce, ease * SCOOP_SQUISH * bounce, ease * bounce);
+            if (t < 1) requestAnimationFrame(animSquish);
+        }
+        animSquish();
+
+        scoopCount++;
+
+        // Particles
+        spawnParticles(new THREE.Vector3(0, targetY, 0), flavor.color);
+        playSplatSound();
+
+        // Update HUD
+        document.getElementById('score-display').textContent = `🍦 ${scoopCount} 球`;
+
+        // Milestone check
+        const msIdx = MILESTONES.indexOf(scoopCount);
+        if (msIdx !== -1) {
+            showMilestone(MILESTONE_MSGS[msIdx]);
+            spawnConfetti(new THREE.Vector3(0, targetY + 1, 0));
+            playMilestoneSound();
+        }
+
+        // Move camera up to follow
+        cameraTargetY = Math.max(CAM_BASE_Y, targetY - 1);
+
+        // Move machine up to stay above stack
+        const newMachineY = Math.max(MACHINE_Y, targetY + 3.5);
+        machineGroup.position.y = newMachineY;
+
+        // Update shadow camera
+        keyLight.shadow.camera.top = newMachineY + 5;
+
+        // Hide tap hint after first scoop
+        if (scoopCount === 1) {
+            document.getElementById('tap-hint').style.opacity = '0';
+        }
+
+        canDrop = true;
+        dropping = null;
+    }
+
+    function showMilestone(msg) {
+        const el = document.getElementById('milestone');
+        el.textContent = msg;
+        el.style.opacity = '1';
+        el.style.transform = 'translate(-50%, -50%) scale(1.2)';
+        setTimeout(() => {
+            el.style.opacity = '0';
+            el.style.transform = 'translate(-50%, -50%) scale(0)';
+        }, 1500);
+    }
+
+    // ============================================================
+    // MAIN LOOP
+    // ============================================================
+    const clock = new THREE.Clock();
+
+    function animate() {
+        requestAnimationFrame(animate);
+        const dt = Math.min(clock.getDelta(), 0.05);
+        wobbleTime += dt;
+
+        if (!gameStarted) {
+            composer.render();
+            return;
+        }
+
+        // Update dropping scoop
+        if (dropping) {
+            dropping.timer += dt;
+            if (dropping.phase === 'drip') {
+                const t = dropping.timer / dropping.dripDuration;
+                dropping.mesh.scale.setScalar(0.3 + t * 0.7);
+                if (t >= 1) {
+                    dropping.phase = 'drop';
+                    dropping.timer = 0;
+                }
+            } else if (dropping.phase === 'drop') {
+                dropping.mesh.position.y -= DROP_SPEED * dt;
+                // Stretch while falling
+                const fallDist = machineGroup.position.y - dropping.mesh.position.y;
+                const stretch = 1 + fallDist * 0.02;
+                dropping.mesh.scale.set(1 / Math.sqrt(stretch), stretch * 0.8, 1 / Math.sqrt(stretch));
+                if (dropping.mesh.position.y <= dropping.targetY) {
+                    dropping.mesh.position.y = dropping.targetY;
+                    onScoopLanded(dropping.flavor, dropping.targetY);
+                }
+            }
+        }
+
+        // Wobble all scoops
+        scoops.forEach((s, i) => {
+            s.time += dt;
+            const wobbleOffset = Math.sin(wobbleTime * WOBBLE_SPEED + i * 0.5) * WOBBLE_AMOUNT;
+            s.mesh.position.x = wobbleOffset;
+            s.mesh.rotation.z = wobbleOffset * 0.15;
+        });
+
+        // Camera follow
+        camera.position.y += (cameraTargetY - camera.position.y) * CAM_FOLLOW_SPEED * dt;
+        camera.lookAt(0, camera.position.y - 0.5, 0);
+
+        // Floating sprinkles
+        scene.children.forEach(child => {
+            if (child.userData.floatOffset !== undefined) {
+                child.position.y = child.userData.baseY + Math.sin(wobbleTime * child.userData.floatSpeed + child.userData.floatOffset) * 0.3;
+                child.rotation.y += dt * 0.5;
+            }
+        });
+
+        // Particles
+        updateParticles(dt);
+
+        composer.render();
+    }
+
+    // ============================================================
+    // EVENT LISTENERS
+    // ============================================================
+    function onTap(e) {
+        if (!gameStarted) return;
+        e.preventDefault();
+        dropScoop();
+    }
+
+    renderer.domElement.addEventListener('pointerdown', onTap);
+    renderer.domElement.addEventListener('touchstart', (e) => {
+        e.preventDefault();
+        onTap(e);
+    }, { passive: false });
+
+    document.getElementById('start-btn').addEventListener('click', (e) => {
+        e.stopPropagation();
+        initAudio();
+        document.getElementById('title-screen').style.display = 'none';
+        gameStarted = true;
+    });
+
+    window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        composer.setSize(window.innerWidth, window.innerHeight);
+        fxaaPass.uniforms['resolution'].value.set(1 / window.innerWidth, 1 / window.innerHeight);
+    });
+
+    // ============================================================
+    // START
+    // ============================================================
+    animate();
+
+    </script>
+</body>
+</html>
