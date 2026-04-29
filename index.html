@@ -1,839 +1,1258 @@
 <!DOCTYPE html>
-<html lang="zh-TW">
+<html lang="en">
 <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, maximum-scale=1.0">
-    <title>🍦 Ice Cream Stack!</title>
-    <style>
-        * { margin: 0; padding: 0; box-sizing: border-box; }
-        body { overflow: hidden; background: #000; font-family: 'Segoe UI', 'Microsoft JhengHei', Arial, sans-serif; touch-action: none; }
-        canvas { display: block; }
-        #hud { position: fixed; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 10; }
-        #score-display {
-            position: absolute; top: 20px; left: 50%; transform: translateX(-50%);
-            font-size: 32px; font-weight: bold; color: #fff;
-            text-shadow: 2px 2px 8px rgba(0,0,0,0.5), 0 0 20px rgba(255,182,193,0.6);
-            letter-spacing: 2px;
-        }
-        #flavor-label {
-            position: absolute; top: 65px; left: 50%; transform: translateX(-50%);
-            font-size: 18px; color: #ffe4e1; opacity: 0.9;
-            text-shadow: 1px 1px 4px rgba(0,0,0,0.4);
-            transition: opacity 0.3s;
-        }
-        #tap-hint {
-            position: absolute; bottom: 60px; left: 50%; transform: translateX(-50%);
-            font-size: 22px; color: #fff; opacity: 0.8;
-            text-shadow: 1px 1px 6px rgba(0,0,0,0.5);
-            animation: pulse 1.5s ease-in-out infinite;
-            pointer-events: none;
-        }
-        @keyframes pulse {
-            0%, 100% { opacity: 0.5; transform: translateX(-50%) scale(1); }
-            50% { opacity: 1; transform: translateX(-50%) scale(1.05); }
-        }
-        #milestone {
-            position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%) scale(0);
-            font-size: 48px; color: #FFD700; font-weight: bold;
-            text-shadow: 0 0 30px rgba(255,215,0,0.8), 0 0 60px rgba(255,100,100,0.4);
-            pointer-events: none; transition: transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275), opacity 0.3s;
-            opacity: 0;
-        }
-        #title-screen {
-            position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: 100;
-            display: flex; flex-direction: column; align-items: center; justify-content: center;
-            background: linear-gradient(135deg, #fce4ec 0%, #f8bbd0 30%, #e1bee7 60%, #b3e5fc 100%);
-            cursor: pointer;
-        }
-        #title-screen h1 {
-            font-size: 64px; margin-bottom: 10px;
-            background: linear-gradient(45deg, #e91e63, #9c27b0, #2196f3);
-            -webkit-background-clip: text; -webkit-text-fill-color: transparent;
-            text-shadow: none; filter: drop-shadow(2px 4px 6px rgba(0,0,0,0.2));
-        }
-        #title-screen .emoji-title { font-size: 80px; margin-bottom: 20px; }
-        #title-screen .subtitle { font-size: 20px; color: #666; margin-bottom: 40px; }
-        #title-screen .start-btn {
-            font-size: 28px; padding: 15px 50px; border: none; border-radius: 50px;
-            background: linear-gradient(135deg, #ff6b9d, #c44569);
-            color: #fff; cursor: pointer; font-weight: bold; letter-spacing: 3px;
-            box-shadow: 0 8px 25px rgba(196,69,105,0.4);
-            animation: pulse 2s ease-in-out infinite;
-            pointer-events: auto;
-        }
-        #title-screen .start-btn:hover { transform: scale(1.05); }
-    </style>
-    <script type="importmap">
-    {
-        "imports": {
-            "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
-            "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
-        }
-    }
-    </script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, maximum-scale=1.0">
+<title>The Best Ice Cream Maker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka+One&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+*, *::before, *::after { margin:0; padding:0; box-sizing:border-box; }
+html, body {
+  width:100%; height:100%; overflow:hidden;
+  font-family:'Nunito',sans-serif;
+  touch-action:none;
+  -webkit-user-select:none; user-select:none;
+  background:#FFF8F0;
+}
+canvas#gameCanvas {
+  display:block; width:100%; height:100%;
+  touch-action:none;
+}
+
+/* ===== OVERLAY SCREENS ===== */
+.screen {
+  position:fixed; inset:0; display:flex; flex-direction:column;
+  align-items:center; justify-content:center;
+  z-index:100; transition: opacity 0.4s;
+}
+.screen.hidden { opacity:0; pointer-events:none; }
+
+/* MENU */
+#menuScreen {
+  background: linear-gradient(135deg, #FFF0F5 0%, #FFF8E7 50%, #F0FFF4 100%);
+}
+.menu-title {
+  font-family:'Fredoka One',cursive;
+  font-size: clamp(28px, 7vw, 64px);
+  color:#E8527A;
+  text-shadow: 3px 3px 0 #FFB6C1, 6px 6px 0 rgba(0,0,0,0.06);
+  text-align:center;
+  margin-bottom: 8px;
+  line-height:1.1;
+}
+.menu-subtitle {
+  font-size: clamp(14px, 3vw, 22px);
+  color:#B07AA8;
+  font-weight:700;
+  margin-bottom: 24px;
+}
+.menu-icecreams {
+  display:flex; gap:16px; margin-bottom:32px;
+}
+.menu-icecreams .ic {
+  font-size: clamp(48px, 12vw, 96px);
+  animation: float 2.5s ease-in-out infinite;
+}
+.menu-icecreams .ic:nth-child(2) { animation-delay:0.4s; }
+.menu-icecreams .ic:nth-child(3) { animation-delay:0.8s; }
+@keyframes float {
+  0%,100% { transform:translateY(0); }
+  50% { transform:translateY(-12px); }
+}
+.btn {
+  font-family:'Fredoka One',cursive;
+  font-size: clamp(16px, 4vw, 28px);
+  border:none; border-radius:50px; cursor:pointer;
+  padding: 14px 48px; margin:8px;
+  transition: transform 0.15s, box-shadow 0.15s;
+  text-transform:uppercase; letter-spacing:1px;
+}
+.btn:active { transform:scale(0.95); }
+.btn-start {
+  background: linear-gradient(135deg, #FF6B9D, #E8527A);
+  color:#fff;
+  box-shadow: 0 6px 20px rgba(232,82,122,0.4);
+}
+.btn-steps {
+  background: linear-gradient(135deg, #A8E6CF, #7BC89C);
+  color:#fff;
+  box-shadow: 0 6px 20px rgba(123,200,156,0.4);
+}
+.btn-skip {
+  background: linear-gradient(135deg, #FFD93D, #F4C430);
+  color:#6B4F00;
+  box-shadow: 0 4px 14px rgba(244,196,48,0.4);
+}
+.btn-restart {
+  background: linear-gradient(135deg, #B8B8B8, #888);
+  color:#fff;
+  box-shadow: 0 4px 14px rgba(0,0,0,0.15);
+}
+.btn-next {
+  background: linear-gradient(135deg, #82B1FF, #5C8BE6);
+  color:#fff;
+  box-shadow: 0 6px 20px rgba(92,139,230,0.4);
+}
+.btn-close {
+  background: linear-gradient(135deg, #FFB6C1, #E8527A);
+  color:#fff;
+  box-shadow: 0 4px 14px rgba(232,82,122,0.3);
+  font-size: clamp(14px, 3vw, 20px);
+  padding: 10px 36px;
+}
+
+/* TUTORIAL */
+#tutorialScreen {
+  background: rgba(0,0,0,0.7);
+  backdrop-filter: blur(8px);
+}
+.tutorial-card {
+  background:#FFF8F0;
+  border-radius:24px;
+  padding: 32px 28px;
+  max-width: 420px;
+  width:90%;
+  text-align:center;
+  box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+}
+.tutorial-card h2 {
+  font-family:'Fredoka One',cursive;
+  color:#E8527A;
+  font-size: clamp(20px, 5vw, 32px);
+  margin-bottom:16px;
+}
+.tutorial-card .step {
+  display:flex; align-items:flex-start; gap:12px;
+  text-align:left; margin:12px 0;
+  font-size: clamp(13px, 3vw, 16px);
+  color:#555;
+  line-height:1.5;
+}
+.step-num {
+  background:#E8527A; color:#fff;
+  width:28px; height:28px; border-radius:50%;
+  display:flex; align-items:center; justify-content:center;
+  font-weight:800; font-size:14px; flex-shrink:0;
+}
+
+/* DAY INTRO */
+#dayIntroScreen {
+  background: rgba(0,0,0,0.6);
+  backdrop-filter: blur(6px);
+}
+.day-card {
+  background: linear-gradient(135deg, #FFF0F5, #FFF8E7);
+  border-radius:28px;
+  padding: 36px 32px;
+  max-width:400px; width:88%;
+  text-align:center;
+  box-shadow: 0 20px 60px rgba(0,0,0,0.25);
+}
+.day-card h2 {
+  font-family:'Fredoka One',cursive;
+  font-size: clamp(28px, 7vw, 48px);
+  color:#E8527A;
+}
+.day-card .day-info {
+  font-size: clamp(14px, 3.5vw, 20px);
+  color:#7B5EA7;
+  margin:12px 0;
+  font-weight:600;
+}
+.new-flavor-badge {
+  display:inline-block;
+  background: linear-gradient(135deg, #FFD93D, #FFA726);
+  color:#6B4F00;
+  padding: 6px 18px;
+  border-radius:20px;
+  font-weight:800;
+  font-size: clamp(13px, 3vw, 18px);
+  margin:8px 0 16px;
+  animation: pulse 1.5s ease-in-out infinite;
+}
+@keyframes pulse {
+  0%,100% { transform:scale(1); }
+  50% { transform:scale(1.08); }
+}
+
+/* WIN / LOSE */
+#winScreen {
+  background: linear-gradient(135deg, #FFD700 0%, #FFA500 50%, #FF8C00 100%);
+}
+.win-content {
+  text-align:center;
+}
+.win-content h1 {
+  font-family:'Fredoka One',cursive;
+  font-size: clamp(32px, 8vw, 64px);
+  color:#fff;
+  text-shadow: 3px 3px 0 rgba(0,0,0,0.15);
+}
+.win-content .money-rain {
+  font-size: clamp(40px, 10vw, 80px);
+  margin:16px 0;
+}
+.win-content p {
+  color:#fff; font-size: clamp(16px, 4vw, 24px);
+  font-weight:700;
+}
+
+#loseScreen {
+  background: rgba(0,0,0,0.75);
+  backdrop-filter: blur(6px);
+}
+.lose-content {
+  text-align:center;
+}
+.lose-content h1 {
+  font-family:'Fredoka One',cursive;
+  font-size: clamp(32px, 8vw, 56px);
+  color:#FF6B6B;
+  text-shadow: 2px 2px 0 rgba(0,0,0,0.2);
+}
+.lose-content .sad-emoji {
+  font-size: clamp(48px, 12vw, 96px);
+  margin:16px 0;
+}
+.lose-content p {
+  color:#ddd; font-size: clamp(14px, 3.5vw, 20px);
+  font-weight:600;
+  margin-bottom:20px;
+}
+
+/* DAY COMPLETE */
+#dayCompleteScreen {
+  background: rgba(0,0,0,0.6);
+  backdrop-filter: blur(6px);
+}
+.complete-card {
+  background: linear-gradient(135deg, #F0FFF4, #FFF8E7);
+  border-radius:28px; padding:36px 28px;
+  max-width:400px; width:88%; text-align:center;
+  box-shadow: 0 20px 60px rgba(0,0,0,0.25);
+}
+.complete-card h2 {
+  font-family:'Fredoka One',cursive;
+  color:#4CAF50; font-size: clamp(24px, 6vw, 40px);
+}
+.complete-card .stats {
+  margin:16px 0; font-size: clamp(14px, 3.5vw, 18px);
+  color:#555; line-height:1.8;
+}
+.stars { font-size: clamp(28px, 7vw, 48px); margin:8px 0; }
+
+/* HUD */
+#hud {
+  position:fixed; top:0; left:0; right:0;
+  display:flex; justify-content:space-between; align-items:center;
+  padding: 8px 16px;
+  background: linear-gradient(180deg, rgba(255,248,240,0.95) 0%, rgba(255,248,240,0) 100%);
+  z-index:50; pointer-events:none;
+}
+#hud > * { pointer-events:auto; }
+.hud-day {
+  font-family:'Fredoka One',cursive;
+  font-size: clamp(14px, 3.5vw, 22px);
+  color:#E8527A;
+}
+.hud-score {
+  font-family:'Fredoka One',cursive;
+  font-size: clamp(14px, 3.5vw, 22px);
+  color:#7BC89C;
+}
+.hud-customers {
+  font-size: clamp(12px, 3vw, 18px);
+  color:#7B5EA7; font-weight:700;
+}
+.hud-timer {
+  font-family:'Fredoka One',cursive;
+  font-size: clamp(16px, 4vw, 26px);
+  color:#FF6B6B;
+}
+
+/* MUSIC TOGGLE */
+#musicBtn {
+  position:fixed; top:12px; right:12px; z-index:60;
+  width:40px; height:40px; border-radius:50%;
+  background:rgba(255,255,255,0.85);
+  border:2px solid #E8C1D0;
+  font-size:20px; cursor:pointer;
+  display:flex; align-items:center; justify-content:center;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+}
+
+/* GAME UI PANEL (flavor buttons, serve button) */
+#gameUI {
+  position:fixed; bottom:0; left:0; right:0;
+  z-index:50;
+  display:flex; flex-direction:column; align-items:center;
+  padding: 8px 8px 16px;
+  pointer-events:none;
+}
+#gameUI > * { pointer-events:auto; }
+#gameUI.hidden { display:none; }
+
+.flavor-bar {
+  display:flex; flex-wrap:wrap; gap:8px; justify-content:center;
+  margin-bottom:10px;
+  max-width:480px;
+}
+.flavor-btn {
+  width: clamp(48px, 12vw, 64px);
+  height: clamp(48px, 12vw, 64px);
+  border-radius:16px;
+  border:3px solid rgba(255,255,255,0.8);
+  cursor:pointer;
+  display:flex; flex-direction:column;
+  align-items:center; justify-content:center;
+  font-size: clamp(10px, 2.5vw, 13px);
+  font-weight:700; color:#fff;
+  text-shadow: 1px 1px 2px rgba(0,0,0,0.3);
+  box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+  transition: transform 0.12s;
+}
+.flavor-btn:active { transform:scale(0.9); }
+.flavor-btn .emoji { font-size: clamp(20px, 5vw, 28px); }
+
+.action-bar {
+  display:flex; gap:10px; align-items:center;
+}
+.serve-btn {
+  font-family:'Fredoka One',cursive;
+  font-size: clamp(16px, 4vw, 24px);
+  padding: 12px 36px;
+  border:none; border-radius:50px;
+  background: linear-gradient(135deg, #4CAF50, #388E3C);
+  color:#fff; cursor:pointer;
+  box-shadow: 0 6px 20px rgba(76,175,80,0.4);
+  transition: transform 0.12s;
+}
+.serve-btn:active { transform:scale(0.93); }
+.trash-btn {
+  font-size: clamp(24px, 6vw, 36px);
+  width: clamp(48px, 12vw, 60px);
+  height: clamp(48px, 12vw, 60px);
+  border-radius:50%;
+  border:3px solid #FF6B6B;
+  background: rgba(255,107,107,0.15);
+  cursor:pointer;
+  display:flex; align-items:center; justify-content:center;
+  box-shadow: 0 4px 12px rgba(255,107,107,0.2);
+  transition: transform 0.12s;
+}
+.trash-btn:active { transform:scale(0.9); }
+
+/* CONE/BOWL toggle */
+.container-toggle {
+  display:flex; gap:6px; margin-bottom:8px;
+}
+.container-btn {
+  font-family:'Fredoka One',cursive;
+  font-size: clamp(12px, 3vw, 16px);
+  padding: 8px 20px;
+  border:3px solid #E8C1D0;
+  border-radius:30px;
+  background:#fff;
+  color:#B07AA8;
+  cursor:pointer;
+  transition: all 0.15s;
+}
+.container-btn.active {
+  background: linear-gradient(135deg, #FFB6C1, #E8527A);
+  color:#fff; border-color:transparent;
+}
+</style>
 </head>
 <body>
-    <div id="title-screen">
-        <div class="emoji-title">🍦</div>
-        <h1>Ice Cream Stack!</h1>
-        <div class="subtitle">點一下，疊一球！看你能疊多高？</div>
-        <button class="start-btn" id="start-btn">開始玩！</button>
-    </div>
-    <div id="hud">
-        <div id="score-display">🍦 0 球</div>
-        <div id="flavor-label"></div>
-        <div id="tap-hint">👆 點擊畫面加冰淇淋！</div>
-        <div id="milestone"></div>
-    </div>
-    <script type="module">
-    import * as THREE from 'three';
-    import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-    import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
-    import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-    import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
-    import { FXAAShader } from 'three/addons/shaders/FXAAShader.js';
 
-    // ============================================================
-    // CONSTANTS
-    // ============================================================
-    const CONE_BASE_Y = -3.5;
-    const CONE_HEIGHT = 2.8;
-    const CONE_RADIUS_BOTTOM = 0.15;
-    const CONE_RADIUS_TOP = 1.1;
-    const SCOOP_RADIUS = 0.85;
-    const SCOOP_SQUISH = 0.7; // Y scale to make scoops slightly flat
-    const SCOOP_STACK_HEIGHT = 0.55; // vertical spacing between scoops
-    const FIRST_SCOOP_Y = CONE_BASE_Y + CONE_HEIGHT - 0.3;
-    const MACHINE_Y = 6.0;
-    const DROP_SPEED = 12.0;
-    const WOBBLE_AMOUNT = 0.08;
-    const WOBBLE_SPEED = 3.0;
-    const CAM_FOLLOW_SPEED = 2.0;
-    const CAM_BASE_Y = 1.5;
-    const CAM_DISTANCE = 9;
-    const PARTICLE_COUNT = 40;
-    const CONFETTI_COUNT = 60;
+<!-- MENU SCREEN -->
+<div id="menuScreen" class="screen">
+  <div class="menu-title">The Best<br>Ice Cream Maker</div>
+  <div class="menu-subtitle">🍦 Can you serve them all? 🍦</div>
+  <div class="menu-icecreams">
+    <span class="ic">🍨</span>
+    <span class="ic">🍦</span>
+    <span class="ic">🧁</span>
+  </div>
+  <button class="btn btn-start" onclick="Game.startGame()">▶ START</button>
+  <button class="btn btn-steps" onclick="Game.showTutorial()">📖 STEPS</button>
+</div>
 
-    const FLAVORS = [
-        { name: '草莓', color: 0xff6b8a, emissive: 0x330011 },
-        { name: '巧克力', color: 0x8B4513, emissive: 0x1a0a00 },
-        { name: '香草', color: 0xFFF8DC, emissive: 0x222200 },
-        { name: '抹茶', color: 0x7CCD7C, emissive: 0x002200 },
-        { name: '藍莓', color: 0x7B68EE, emissive: 0x110033 },
-        { name: '芒果', color: 0xFFB347, emissive: 0x221100 },
-        { name: '薄荷巧克力', color: 0x98FB98, emissive: 0x003300 },
-        { name: '葡萄', color: 0x9370DB, emissive: 0x110022 },
-        { name: '蜜桃', color: 0xFFDAB9, emissive: 0x221100 },
-        { name: '棉花糖', color: 0xFFB6C1, emissive: 0x220011 },
-        { name: '檸檬', color: 0xFFF44F, emissive: 0x222200 },
-        { name: '彩虹', color: 0xFF69B4, emissive: 0x220022 },
+<!-- TUTORIAL SCREEN -->
+<div id="tutorialScreen" class="screen hidden">
+  <div class="tutorial-card">
+    <h2>How To Play</h2>
+    <div class="step"><span class="step-num">1</span><span>Customers arrive and tell you what they want! Read their order in the speech bubble 💬</span></div>
+    <div class="step"><span class="step-num">2</span><span>Choose 🍦 Cone or 🍨 Bowl, then tap the flavor buttons to add scoops!</span></div>
+    <div class="step"><span class="step-num">3</span><span>Press ✅ SERVE when done! Get it right = happy customer! 🎉</span></div>
+    <div class="step"><span class="step-num">4</span><span>Serve all customers before time runs out! Each day gets harder with more customers & new flavors 🆕</span></div>
+    <div class="step"><span class="step-num">5</span><span>Your shop upgrades as you progress! Reach Day 10 to become the BEST ICE CREAM MAKER! 🏆</span></div>
+    <button class="btn btn-close" onclick="Game.hideTutorial()">✕ CLOSE</button>
+  </div>
+</div>
+
+<!-- DAY INTRO SCREEN -->
+<div id="dayIntroScreen" class="screen hidden">
+  <div class="day-card">
+    <h2 id="dayTitle">Day 1</h2>
+    <div class="day-info" id="dayInfo">Customers: 3 · Flavors: 2</div>
+    <div id="newFlavorBadge" class="new-flavor-badge" style="display:none">🆕 New: Strawberry!</div>
+    <div id="shopUpgradeBadge" class="new-flavor-badge" style="display:none;background:linear-gradient(135deg,#CE93D8,#AB47BC);color:#fff">🏪 Shop Upgraded!</div>
+    <button class="btn btn-start" onclick="Game.startDay()">Let's Go!</button>
+  </div>
+</div>
+
+<!-- DAY COMPLETE SCREEN -->
+<div id="dayCompleteScreen" class="screen hidden">
+  <div class="complete-card">
+    <h2>Day Complete!</h2>
+    <div class="stars" id="dayStars">⭐⭐⭐</div>
+    <div class="stats" id="dayStats">Served: 3/3<br>Score: 150</div>
+    <button class="btn btn-next" onclick="Game.nextDay()">Next Day ▶</button>
+  </div>
+</div>
+
+<!-- LOSE SCREEN -->
+<div id="loseScreen" class="screen hidden">
+  <div class="lose-content">
+    <div class="sad-emoji">😢</div>
+    <h1>You Lose!</h1>
+    <p>Too many unhappy customers...</p>
+    <button class="btn btn-skip" onclick="Game.skipLevel()">⏭ SKIP</button>
+    <button class="btn btn-restart" onclick="Game.restartGame()">🔄 RESTART</button>
+  </div>
+</div>
+
+<!-- WIN SCREEN -->
+<div id="winScreen" class="screen hidden">
+  <div class="win-content">
+    <div class="money-rain">🏆💰🍦💰🏆</div>
+    <h1>THE BEST<br>ICE CREAM MAKER!</h1>
+    <p>You're a golden legend! 🌟</p>
+    <div class="money-rain">💵💎💵💎💵</div>
+    <button class="btn btn-start" style="margin-top:24px" onclick="Game.restartGame()">🔄 PLAY AGAIN</button>
+  </div>
+</div>
+
+<!-- HUD -->
+<div id="hud" style="display:none">
+  <div>
+    <div class="hud-day" id="hudDay">Day 1</div>
+    <div class="hud-customers" id="hudCustomers">👤 0/3</div>
+  </div>
+  <div class="hud-timer" id="hudTimer">⏱ 60</div>
+  <div class="hud-score" id="hudScore">💰 0</div>
+</div>
+
+<!-- MUSIC BTN -->
+<button id="musicBtn" onclick="Game.toggleMusic()">🎵</button>
+
+<!-- GAME UI -->
+<div id="gameUI" class="hidden">
+  <div class="container-toggle" id="containerToggle"></div>
+  <div class="flavor-bar" id="flavorBar"></div>
+  <div class="action-bar">
+    <button class="trash-btn" onclick="Game.clearCone()">🗑</button>
+    <button class="serve-btn" onclick="Game.serve()">✅ SERVE</button>
+  </div>
+</div>
+
+<!-- CANVAS -->
+<canvas id="gameCanvas"></canvas>
+
+<script>
+// ==================== GAME ENGINE ====================
+const Game = (() => {
+  // --- CONSTANTS ---
+  const FLAVORS = [
+    { name:'Vanilla',    color:'#FFF8DC', emoji:'🍦', label:'Van' },
+    { name:'Chocolate',  color:'#8B4513', emoji:'🍫', label:'Choc' },
+    { name:'Strawberry', color:'#FF69B4', emoji:'🍓', label:'Str' },
+    { name:'Lemon',      color:'#FFF44F', emoji:'🍋', label:'Lem' },
+    { name:'Blueberry',  color:'#6A5ACD', emoji:'🫐', label:'Blue' },
+    { name:'Mint',       color:'#98FB98', emoji:'🌿', label:'Mint' },
+    { name:'Plum',       color:'#9C27B0', emoji:'🍇', label:'Plum' },
+    { name:'Soda',       color:'#00BCD4', emoji:'🥤', label:'Soda' },
+    { name:'Mango',      color:'#FF9800', emoji:'🥭', label:'Mng' },
+    { name:'Cookie',     color:'#D2B48C', emoji:'🍪', label:'Cook' },
+  ];
+
+  const DAYS = [
+    { customers:3,  flavors:2, timer:60,  newFlavor:null,       shopLevel:0 },
+    { customers:4,  flavors:3, timer:65,  newFlavor:'Strawberry', shopLevel:0 },
+    { customers:5,  flavors:4, timer:70,  newFlavor:'Lemon',      shopLevel:0 },
+    { customers:7,  flavors:5, timer:80,  newFlavor:'Blueberry',  shopLevel:1 },
+    { customers:9,  flavors:6, timer:90,  newFlavor:'Mint',       shopLevel:1 },
+    { customers:11, flavors:7, timer:100, newFlavor:'Plum',       shopLevel:1 },
+    { customers:14, flavors:8, timer:110, newFlavor:'Soda',       shopLevel:2 },
+    { customers:17, flavors:9, timer:120, newFlavor:'Mango',      shopLevel:2 },
+    { customers:20, flavors:10,timer:130, newFlavor:'Cookie',     shopLevel:2 },
+    { customers:25, flavors:10,timer:150, newFlavor:null,         shopLevel:3 },
+  ];
+
+  const SHOP_NAMES = ['Wooden Cart 🛒', 'Small Shop 🏠', 'Nice Parlor 🏪', 'Golden Palace 🏰'];
+  const CONTAINER_TYPES = ['cone', 'bowl'];
+
+  // --- STATE ---
+  let currentDay = 0;
+  let score = 0;
+  let dayScore = 0;
+  let customersServed = 0;
+  let wrongCount = 0;
+  let timer = 0;
+  let timerInterval = null;
+  let musicOn = false;
+  let audioCtx = null;
+  let currentOrder = null;
+  let playerScoops = [];
+  let playerContainer = 'cone';
+  let customerQueue = [];
+  let customerIndex = 0;
+  let animState = 'idle'; // idle, entering, waiting, leaving, happy, angry
+  let animProgress = 0;
+  let gameActive = false;
+  let skipCount = 3; // max 3 skips total
+
+  // --- CANVAS ---
+  const canvas = document.getElementById('gameCanvas');
+  const ctx = canvas.getContext('2d');
+  let W, H;
+
+  function resize() {
+    W = canvas.width = window.innerWidth;
+    H = canvas.height = window.innerHeight;
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  // --- AUDIO ---
+  function initAudio() {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  }
+
+  function playSound(freq, dur, type='sine') {
+    if (!audioCtx) return;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = type;
+    osc.frequency.value = freq;
+    gain.gain.setValueAtTime(0.15, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start();
+    osc.stop(audioCtx.currentTime + dur);
+  }
+
+  function playScoopSound() { playSound(800, 0.15, 'sine'); }
+  function playServeGood() {
+    playSound(523, 0.15); setTimeout(()=>playSound(659, 0.15), 100);
+    setTimeout(()=>playSound(784, 0.2), 200);
+  }
+  function playServeBad() { playSound(200, 0.3, 'sawtooth'); }
+  function playCustomerArrive() { playSound(440, 0.1); setTimeout(()=>playSound(550,0.1),80); }
+
+  // Simple background music loop
+  let bgInterval = null;
+  function startBgMusic() {
+    if (!audioCtx || bgInterval) return;
+    const notes = [523,587,659,698,784,698,659,587];
+    let i = 0;
+    bgInterval = setInterval(()=>{
+      if (!musicOn) return;
+      playSound(notes[i%notes.length], 0.3, 'triangle');
+      i++;
+    }, 400);
+  }
+  function stopBgMusic() { clearInterval(bgInterval); bgInterval=null; }
+
+  // --- GENERATE ORDERS ---
+  function generateOrder(dayConfig) {
+    const numFlavors = dayConfig.flavors;
+    const available = FLAVORS.slice(0, numFlavors);
+    const numScoops = Math.min(1 + Math.floor(Math.random() * Math.min(3, Math.ceil(currentDay/3)+1)), 4);
+    const scoops = [];
+    for (let i = 0; i < numScoops; i++) {
+      scoops.push(available[Math.floor(Math.random()*available.length)]);
+    }
+    const container = CONTAINER_TYPES[Math.floor(Math.random()*CONTAINER_TYPES.length)];
+    return { scoops, container };
+  }
+
+  function orderToText(order) {
+    const counts = {};
+    order.scoops.forEach(s => { counts[s.name] = (counts[s.name]||0)+1; });
+    const parts = Object.entries(counts).map(([n,c]) => c>1 ? `${c}× ${n}` : n);
+    return `${parts.join(' + ')} in a ${order.container === 'cone' ? '🍦cone' : '🍨bowl'}`;
+  }
+
+  // --- UI UPDATES ---
+  function showScreen(id) {
+    document.querySelectorAll('.screen').forEach(s => s.classList.add('hidden'));
+    if (id) document.getElementById(id).classList.remove('hidden');
+  }
+
+  function updateFlavorBar() {
+    const bar = document.getElementById('flavorBar');
+    const numFlavors = DAYS[currentDay].flavors;
+    bar.innerHTML = '';
+    for (let i = 0; i < numFlavors; i++) {
+      const f = FLAVORS[i];
+      const btn = document.createElement('button');
+      btn.className = 'flavor-btn';
+      btn.style.background = `linear-gradient(135deg, ${f.color}, ${adjustColor(f.color, -20)})`;
+      if (isLightColor(f.color)) {
+        btn.style.color = '#654321';
+        btn.style.textShadow = 'none';
+      }
+      btn.innerHTML = `<span class="emoji">${f.emoji}</span>${f.label}`;
+      btn.onclick = () => addScoop(i);
+      bar.appendChild(btn);
+    }
+  }
+
+  function updateContainerToggle() {
+    const div = document.getElementById('containerToggle');
+    div.innerHTML = '';
+    CONTAINER_TYPES.forEach(t => {
+      const btn = document.createElement('button');
+      btn.className = 'container-btn' + (playerContainer===t?' active':'');
+      btn.textContent = t==='cone' ? '🍦 Cone' : '🍨 Bowl';
+      btn.onclick = () => { playerContainer=t; updateContainerToggle(); };
+      div.appendChild(btn);
+    });
+  }
+
+  function updateHUD() {
+    const dayConfig = DAYS[currentDay];
+    document.getElementById('hudDay').textContent = `Day ${currentDay+1}`;
+    document.getElementById('hudCustomers').textContent = `👤 ${customersServed}/${dayConfig.customers}`;
+    document.getElementById('hudTimer').textContent = `⏱ ${timer}`;
+    document.getElementById('hudScore').textContent = `💰 ${score}`;
+    if (timer <= 10) {
+      document.getElementById('hudTimer').style.color = '#FF0000';
+      document.getElementById('hudTimer').style.animation = 'pulse 0.5s ease-in-out infinite';
+    } else {
+      document.getElementById('hudTimer').style.color = '#FF6B6B';
+      document.getElementById('hudTimer').style.animation = 'none';
+    }
+  }
+
+  // --- GAME LOGIC ---
+  function addScoop(flavorIndex) {
+    if (!gameActive || !currentOrder) return;
+    if (playerScoops.length >= 4) return; // max 4 scoops
+    playerScoops.push(FLAVORS[flavorIndex]);
+    playScoopSound();
+  }
+
+  function clearCone() {
+    playerScoops = [];
+    playerContainer = 'cone';
+    updateContainerToggle();
+  }
+
+  function serve() {
+    if (!gameActive || !currentOrder || animState !== 'waiting') return;
+
+    // Check if order matches
+    const orderFlavors = currentOrder.scoops.map(s=>s.name).sort().join(',');
+    const playerFlavors = playerScoops.map(s=>s.name).sort().join(',');
+    const containerMatch = playerContainer === currentOrder.container;
+
+    if (orderFlavors === playerFlavors && containerMatch) {
+      // CORRECT!
+      const bonus = Math.max(10, 50 - (DAYS[currentDay].customers - (DAYS[currentDay].timer - timer)));
+      score += bonus;
+      dayScore += bonus;
+      customersServed++;
+      animState = 'happy';
+      animProgress = 0;
+      playServeGood();
+    } else {
+      // WRONG
+      wrongCount++;
+      animState = 'angry';
+      animProgress = 0;
+      playServeBad();
+    }
+
+    playerScoops = [];
+    playerContainer = 'cone';
+    updateContainerToggle();
+    updateHUD();
+  }
+
+  function nextCustomer() {
+    customerIndex++;
+    const dayConfig = DAYS[currentDay];
+
+    if (customersServed >= dayConfig.customers) {
+      endDay(true);
+      return;
+    }
+
+    if (customerIndex >= customerQueue.length) {
+      // all customers came, but not all served
+      if (wrongCount >= 3) { endDay(false); return; }
+      // still have time, regenerate more
+      customerQueue.push(generateOrder(dayConfig));
+    }
+
+    currentOrder = customerQueue[customerIndex];
+    animState = 'entering';
+    animProgress = 0;
+    playCustomerArrive();
+  }
+
+  function endDay(success) {
+    gameActive = false;
+    clearInterval(timerInterval);
+    document.getElementById('gameUI').classList.add('hidden');
+    document.getElementById('hud').style.display = 'none';
+
+    if (success) {
+      const dayConfig = DAYS[currentDay];
+      const ratio = customersServed / dayConfig.customers;
+      const stars = ratio >= 1 ? '⭐⭐⭐' : ratio >= 0.7 ? '⭐⭐' : '⭐';
+      document.getElementById('dayStars').textContent = stars;
+      document.getElementById('dayStats').innerHTML =
+        `Served: ${customersServed}/${dayConfig.customers}<br>Day Score: +${dayScore}<br>Total: 💰${score}`;
+      showScreen('dayCompleteScreen');
+      playServeGood();
+    } else {
+      showScreen('loseScreen');
+      playServeBad();
+    }
+  }
+
+  function startTimer() {
+    clearInterval(timerInterval);
+    timerInterval = setInterval(() => {
+      timer--;
+      updateHUD();
+      if (timer <= 0) {
+        if (customersServed >= DAYS[currentDay].customers) {
+          endDay(true);
+        } else {
+          endDay(false);
+        }
+      }
+    }, 1000);
+  }
+
+  // --- DRAWING ---
+  // Customer body parts
+  const CUSTOMER_COLORS = ['#FF6B6B','#4FC3F7','#81C784','#FFB74D','#BA68C8','#F06292','#4DD0E1','#AED581'];
+  const CUSTOMER_FACES = ['😊','😃','🤗','😎','🥳','😄','😁','🤩'];
+  let currentCustomerColor = '#FF6B6B';
+  let currentCustomerFace = '😊';
+
+  function pickCustomerLook() {
+    currentCustomerColor = CUSTOMER_COLORS[Math.floor(Math.random()*CUSTOMER_COLORS.length)];
+    currentCustomerFace = CUSTOMER_FACES[Math.floor(Math.random()*CUSTOMER_FACES.length)];
+  }
+
+  function drawShop(shopLevel) {
+    // Background based on shop level
+    const bgs = [
+      ['#FFF8F0','#FFE4CC'], // wooden cart
+      ['#FFF0F5','#FFD6E8'], // small shop
+      ['#F0FFF4','#C8F7DC'], // nice parlor
+      ['#FFFDE7','#FFD700'], // golden palace
     ];
+    const bg = bgs[shopLevel] || bgs[0];
+    const grd = ctx.createLinearGradient(0,0,0,H);
+    grd.addColorStop(0, bg[0]);
+    grd.addColorStop(1, bg[1]);
+    ctx.fillStyle = grd;
+    ctx.fillRect(0,0,W,H);
 
-    const MILESTONES = [5, 10, 15, 20, 30, 50, 100];
-    const MILESTONE_MSGS = ['好棒！🎉', '太厲害了！🌟', '冰淇淋大師！👑', '不可思議！🚀', '傳說級！🏆', '宇宙最高！🌌', '？！？！🤯'];
+    // Floor
+    const floorY = H * 0.72;
+    ctx.fillStyle = shopLevel >= 3 ? '#FFD700' : shopLevel >= 2 ? '#DEB887' : shopLevel >= 1 ? '#F5DEB3' : '#D2B48C';
+    ctx.fillRect(0, floorY, W, H - floorY);
 
-    // ============================================================
-    // GAME STATE
-    // ============================================================
-    let scoopCount = 0;
-    let scoops = [];
-    let dropping = null; // { mesh, targetY, flavor }
-    let canDrop = true;
-    let gameStarted = false;
-    let cameraTargetY = CAM_BASE_Y;
-    let particles = [];
-    let confettis = [];
-    let wobbleTime = 0;
-    let machineGroup;
-    let nozzleTip;
-    let coneGroup;
-    let dripMesh = null;
-    let dripProgress = 0;
-    let audioCtx;
-
-    // ============================================================
-    // SCENE SETUP
-    // ============================================================
-    const renderer = new THREE.WebGLRenderer({ antialias: true });
-    renderer.setSize(window.innerWidth, window.innerHeight);
-    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-    renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.3;
-    renderer.outputColorSpace = THREE.SRGBColorSpace;
-    document.body.appendChild(renderer.domElement);
-
-    const scene = new THREE.Scene();
-    scene.fog = new THREE.FogExp2(0xfce4ec, 0.015);
-
-    const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 100);
-    camera.position.set(0, CAM_BASE_Y, CAM_DISTANCE);
-    camera.lookAt(0, CAM_BASE_Y, 0);
-
-    // ============================================================
-    // SKY DOME
-    // ============================================================
-    const skyGeo = new THREE.SphereGeometry(50, 32, 32);
-    const skyMat = new THREE.ShaderMaterial({
-        side: THREE.BackSide,
-        uniforms: {
-            topColor: { value: new THREE.Color(0x89CFF0) },
-            bottomColor: { value: new THREE.Color(0xfce4ec) },
-        },
-        vertexShader: `
-            varying vec3 vWorldPosition;
-            void main() {
-                vec4 worldPos = modelMatrix * vec4(position, 1.0);
-                vWorldPosition = worldPos.xyz;
-                gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-            }
-        `,
-        fragmentShader: `
-            uniform vec3 topColor;
-            uniform vec3 bottomColor;
-            varying vec3 vWorldPosition;
-            void main() {
-                float h = normalize(vWorldPosition).y;
-                float t = smoothstep(-0.1, 0.5, h);
-                gl_FragColor = vec4(mix(bottomColor, topColor, t), 1.0);
-            }
-        `,
-    });
-    scene.add(new THREE.Mesh(skyGeo, skyMat));
-
-    // ============================================================
-    // LIGHTING
-    // ============================================================
-    const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
-    scene.add(ambientLight);
-
-    const hemiLight = new THREE.HemisphereLight(0x89CFF0, 0xfce4ec, 0.5);
-    scene.add(hemiLight);
-
-    const keyLight = new THREE.DirectionalLight(0xfff5e6, 2.5);
-    keyLight.position.set(5, 10, 7);
-    keyLight.castShadow = true;
-    keyLight.shadow.mapSize.set(2048, 2048);
-    keyLight.shadow.camera.left = -8;
-    keyLight.shadow.camera.right = 8;
-    keyLight.shadow.camera.top = 15;
-    keyLight.shadow.camera.bottom = -5;
-    keyLight.shadow.normalBias = 0.02;
-    scene.add(keyLight);
-
-    const fillLight = new THREE.DirectionalLight(0xc4e0ff, 0.8);
-    fillLight.position.set(-4, 6, -3);
-    scene.add(fillLight);
-
-    const rimLight = new THREE.DirectionalLight(0xffd0e0, 1.0);
-    rimLight.position.set(0, 3, -8);
-    scene.add(rimLight);
-
-    // ============================================================
-    // POST-PROCESSING
-    // ============================================================
-    const composer = new EffectComposer(renderer);
-    composer.addPass(new RenderPass(scene, camera));
-
-    const bloomPass = new UnrealBloomPass(
-        new THREE.Vector2(window.innerWidth, window.innerHeight), 0.3, 0.4, 0.85
-    );
-    composer.addPass(bloomPass);
-
-    const fxaaPass = new ShaderPass(FXAAShader);
-    fxaaPass.uniforms['resolution'].value.set(1 / window.innerWidth, 1 / window.innerHeight);
-    composer.addPass(fxaaPass);
-
-    // ============================================================
-    // ASSET FACTORIES
-    // ============================================================
-
-    function createCone() {
-        const group = new THREE.Group();
-        // Waffle cone
-        const coneGeo = new THREE.ConeGeometry(CONE_RADIUS_TOP, CONE_HEIGHT, 16, 1, true);
-        const coneMat = new THREE.MeshPhysicalMaterial({
-            color: 0xD2A060,
-            roughness: 0.7,
-            metalness: 0.0,
-            side: THREE.DoubleSide,
-        });
-        const coneMesh = new THREE.Mesh(coneGeo, coneMat);
-        coneMesh.position.y = CONE_BASE_Y + CONE_HEIGHT / 2;
-        coneMesh.castShadow = true;
-        coneMesh.receiveShadow = true;
-        group.add(coneMesh);
-
-        // Waffle cross-hatch lines (decorative rings)
-        for (let i = 0; i < 4; i++) {
-            const ringGeo = new THREE.TorusGeometry(
-                CONE_RADIUS_BOTTOM + (CONE_RADIUS_TOP - CONE_RADIUS_BOTTOM) * (i + 1) / 5,
-                0.02, 4, 16
-            );
-            const ringMat = new THREE.MeshPhysicalMaterial({ color: 0xC08030, roughness: 0.8 });
-            const ring = new THREE.Mesh(ringGeo, ringMat);
-            ring.position.y = CONE_BASE_Y + CONE_HEIGHT * (i + 1) / 5;
-            ring.rotation.x = Math.PI / 2;
-            group.add(ring);
-        }
-
-        // Cone bottom tip (closed)
-        const tipGeo = new THREE.SphereGeometry(CONE_RADIUS_BOTTOM + 0.02, 8, 8, 0, Math.PI * 2, 0, Math.PI / 2);
-        const tipMesh = new THREE.Mesh(tipGeo, coneMat);
-        tipMesh.position.y = CONE_BASE_Y;
-        tipMesh.rotation.x = Math.PI;
-        group.add(tipMesh);
-
-        return group;
+    // Floor tiles
+    const tileW = W / 6;
+    ctx.strokeStyle = 'rgba(255,255,255,0.3)';
+    ctx.lineWidth = 2;
+    for (let x = 0; x < W; x += tileW) {
+      ctx.beginPath(); ctx.moveTo(x, floorY); ctx.lineTo(x, H); ctx.stroke();
     }
 
-    function createMachine() {
-        const group = new THREE.Group();
+    // Counter
+    const counterY = floorY - 8;
+    const counterH = 60;
+    const counterGrad = ctx.createLinearGradient(0, counterY - counterH, 0, counterY);
 
-        // Main body
-        const bodyGeo = new THREE.BoxGeometry(3.5, 2.2, 2);
-        const bodyMat = new THREE.MeshPhysicalMaterial({
-            color: 0xf5f5f5, metalness: 0.3, roughness: 0.2,
-        });
-        const body = new THREE.Mesh(bodyGeo, bodyMat);
-        body.castShadow = true;
-        group.add(body);
+    if (shopLevel >= 3) {
+      counterGrad.addColorStop(0, '#FFD700');
+      counterGrad.addColorStop(1, '#DAA520');
+    } else if (shopLevel >= 2) {
+      counterGrad.addColorStop(0, '#8D6E63');
+      counterGrad.addColorStop(1, '#6D4C41');
+    } else {
+      counterGrad.addColorStop(0, '#A1887F');
+      counterGrad.addColorStop(1, '#8D6E63');
+    }
+    ctx.fillStyle = counterGrad;
+    roundRect(ctx, W*0.05, counterY - counterH, W*0.9, counterH, 12);
+    ctx.fill();
 
-        // Top rounded part
-        const topGeo = new THREE.CylinderGeometry(1.2, 1.75, 0.8, 16);
-        const topMat = new THREE.MeshPhysicalMaterial({
-            color: 0xff8fa0, metalness: 0.2, roughness: 0.3,
-        });
-        const top = new THREE.Mesh(topGeo, topMat);
-        top.position.y = 1.5;
-        top.castShadow = true;
-        group.add(top);
+    // Counter top highlight
+    ctx.fillStyle = 'rgba(255,255,255,0.2)';
+    roundRect(ctx, W*0.05, counterY - counterH, W*0.9, 8, [12,12,0,0]);
+    ctx.fill();
 
-        // Display panel
-        const panelGeo = new THREE.BoxGeometry(1.5, 0.6, 0.1);
-        const panelMat = new THREE.MeshPhysicalMaterial({
-            color: 0x333344, metalness: 0.5, roughness: 0.1,
-            emissive: 0x111122, emissiveIntensity: 0.5,
-        });
-        const panel = new THREE.Mesh(panelGeo, panelMat);
-        panel.position.set(0, 0.3, 1.05);
-        group.add(panel);
+    // Shop name on wall
+    ctx.textAlign = 'center';
+    ctx.font = `bold ${Math.min(W*0.04, 18)}px 'Fredoka One', cursive`;
+    ctx.fillStyle = shopLevel >= 3 ? '#B8860B' : '#B07AA8';
+    ctx.fillText(SHOP_NAMES[shopLevel], W/2, floorY - counterH - 20);
 
-        // Buttons
-        const btnColors = [0xff4444, 0x44ff44, 0x4444ff];
-        for (let i = 0; i < 3; i++) {
-            const btnGeo = new THREE.CylinderGeometry(0.12, 0.12, 0.1, 12);
-            const btnMat = new THREE.MeshPhysicalMaterial({
-                color: btnColors[i], emissive: btnColors[i], emissiveIntensity: 0.8,
-                metalness: 0.5, roughness: 0.3,
-            });
-            const btn = new THREE.Mesh(btnGeo, btnMat);
-            btn.position.set(-0.4 + i * 0.4, -0.3, 1.05);
-            btn.rotation.x = Math.PI / 2;
-            group.add(btn);
-        }
+    // Decorations based on level
+    if (shopLevel >= 1) {
+      // Hanging lights
+      for (let i = 0; i < 5; i++) {
+        const lx = W * 0.15 + i * W * 0.175;
+        ctx.fillStyle = ['#FF6B6B','#FFD93D','#81C784','#4FC3F7','#BA68C8'][i];
+        ctx.beginPath(); ctx.arc(lx, 30, 8, 0, Math.PI*2); ctx.fill();
+        ctx.strokeStyle = '#888'; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(lx, 0); ctx.lineTo(lx, 22); ctx.stroke();
+      }
+    }
+    if (shopLevel >= 2) {
+      // Plants
+      ctx.font = '32px serif';
+      ctx.fillText('🪴', W*0.08, floorY - counterH - 10);
+      ctx.fillText('🌸', W*0.92, floorY - counterH - 10);
+    }
+    if (shopLevel >= 3) {
+      // Golden sparkles
+      ctx.font = '24px serif';
+      const t = Date.now() / 500;
+      for (let i = 0; i < 8; i++) {
+        const sx = W * (0.1 + 0.1*i) + Math.sin(t+i)*10;
+        const sy = 60 + Math.cos(t+i*1.3)*20;
+        ctx.globalAlpha = 0.5 + 0.5*Math.sin(t+i);
+        ctx.fillText('✨', sx, sy);
+      }
+      ctx.globalAlpha = 1;
+    }
+  }
 
-        // Nozzle
-        const nozzleGeo = new THREE.CylinderGeometry(0.2, 0.35, 0.8, 12);
-        const nozzleMat = new THREE.MeshPhysicalMaterial({
-            color: 0xdddddd, metalness: 0.8, roughness: 0.1,
-        });
-        const nozzle = new THREE.Mesh(nozzleGeo, nozzleMat);
-        nozzle.position.set(0, -1.5, 0);
-        group.add(nozzle);
+  function drawCustomer(x, y, scale, face, color, showBubble) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(scale, scale);
 
-        // Nozzle tip (drip point)
-        const tipGeo = new THREE.SphereGeometry(0.15, 8, 8);
-        const tipMat = new THREE.MeshPhysicalMaterial({
-            color: 0xcccccc, metalness: 0.8, roughness: 0.1,
-        });
-        const tip = new THREE.Mesh(tipGeo, tipMat);
-        tip.position.set(0, -1.95, 0);
-        group.add(tip);
+    // Body
+    ctx.fillStyle = color;
+    roundRect(ctx, -25, -10, 50, 60, 15);
+    ctx.fill();
 
-        // Store nozzle tip world position reference
-        nozzleTip = tip;
+    // Head
+    ctx.fillStyle = '#FFE0BD';
+    ctx.beginPath(); ctx.arc(0, -30, 25, 0, Math.PI*2); ctx.fill();
 
-        return group;
+    // Face emoji
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.font = '30px serif';
+    ctx.fillText(face, 0, -28);
+
+    ctx.restore();
+
+    // Speech bubble with order
+    if (showBubble && currentOrder) {
+      const bw = Math.min(W*0.7, 280);
+      const bh = 56;
+      const bx = x - bw/2;
+      const by = y - 100*scale - bh;
+
+      ctx.fillStyle = '#fff';
+      ctx.strokeStyle = '#E8C1D0';
+      ctx.lineWidth = 2;
+      roundRect(ctx, bx, by, bw, bh, 14);
+      ctx.fill();
+      ctx.stroke();
+
+      // Triangle
+      ctx.fillStyle = '#fff';
+      ctx.beginPath();
+      ctx.moveTo(x-8, by+bh);
+      ctx.lineTo(x, by+bh+12);
+      ctx.lineTo(x+8, by+bh);
+      ctx.fill();
+      ctx.strokeStyle = '#E8C1D0';
+      ctx.beginPath();
+      ctx.moveTo(x-8, by+bh);
+      ctx.lineTo(x, by+bh+12);
+      ctx.lineTo(x+8, by+bh);
+      ctx.stroke();
+
+      // Order text
+      ctx.fillStyle = '#654321';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.font = `bold ${Math.min(bw*0.06, 15)}px 'Nunito', sans-serif`;
+      ctx.fillText(orderToText(currentOrder), x, by + bh/2);
+    }
+  }
+
+  function drawPlayerIceCream(x, y) {
+    // Draw what player is building
+    ctx.save();
+    ctx.translate(x, y);
+
+    if (playerContainer === 'cone') {
+      // Cone
+      ctx.fillStyle = '#DEB887';
+      ctx.beginPath();
+      ctx.moveTo(-18, 0);
+      ctx.lineTo(18, 0);
+      ctx.lineTo(3, 50);
+      ctx.lineTo(-3, 50);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = '#C8A97E';
+      ctx.lineWidth = 1;
+      // Cross-hatch
+      for (let i = -12; i < 16; i += 6) {
+        ctx.beginPath(); ctx.moveTo(i, 2); ctx.lineTo(i+10, 42); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(i+20, 2); ctx.lineTo(i, 42); ctx.stroke();
+      }
+    } else {
+      // Bowl
+      ctx.fillStyle = '#FAFAFA';
+      ctx.strokeStyle = '#DDD';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(-24, -5);
+      ctx.quadraticCurveTo(-26, 20, -18, 25);
+      ctx.lineTo(18, 25);
+      ctx.quadraticCurveTo(26, 20, 24, -5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
     }
 
-    function createScoop(flavor) {
-        const group = new THREE.Group();
-
-        // Main scoop sphere (slightly squished)
-        const scoopGeo = new THREE.SphereGeometry(SCOOP_RADIUS, 24, 16);
-        const scoopMat = new THREE.MeshPhysicalMaterial({
-            color: flavor.color,
-            emissive: flavor.emissive,
-            emissiveIntensity: 0.3,
-            roughness: 0.4,
-            metalness: 0.05,
-            clearcoat: 0.6,
-            clearcoatRoughness: 0.2,
-        });
-        const scoopMesh = new THREE.Mesh(scoopGeo, scoopMat);
-        scoopMesh.scale.y = SCOOP_SQUISH;
-        scoopMesh.castShadow = true;
-        scoopMesh.receiveShadow = true;
-        group.add(scoopMesh);
-
-        // Small bumps for texture
-        for (let i = 0; i < 5; i++) {
-            const bumpGeo = new THREE.SphereGeometry(0.12 + Math.random() * 0.1, 8, 6);
-            const bump = new THREE.Mesh(bumpGeo, scoopMat);
-            const theta = Math.random() * Math.PI * 2;
-            const phi = Math.random() * Math.PI * 0.6 + 0.2;
-            bump.position.set(
-                Math.sin(phi) * Math.cos(theta) * SCOOP_RADIUS * 0.85,
-                Math.cos(phi) * SCOOP_RADIUS * SCOOP_SQUISH * 0.85,
-                Math.sin(phi) * Math.sin(theta) * SCOOP_RADIUS * 0.85
-            );
-            group.add(bump);
-        }
-
-        // Specular highlight dot (cherry-like gleam)
-        const gleamGeo = new THREE.SphereGeometry(0.08, 6, 6);
-        const gleamMat = new THREE.MeshPhysicalMaterial({
-            color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 1.5,
-            transparent: true, opacity: 0.6,
-        });
-        const gleam = new THREE.Mesh(gleamGeo, gleamMat);
-        gleam.position.set(0.3, SCOOP_SQUISH * 0.5, 0.5);
-        group.add(gleam);
-
-        return group;
-    }
-
-    // Drip blob that forms at nozzle before dropping
-    function createDrip(flavor) {
-        const geo = new THREE.SphereGeometry(0.3, 12, 8);
-        const mat = new THREE.MeshPhysicalMaterial({
-            color: flavor.color,
-            emissive: flavor.emissive,
-            emissiveIntensity: 0.3,
-            roughness: 0.3,
-            clearcoat: 0.8,
-            transparent: true,
-            opacity: 0.9,
-        });
-        return new THREE.Mesh(geo, mat);
-    }
-
-    // ============================================================
-    // PARTICLE SYSTEM
-    // ============================================================
-    function spawnParticles(position, color, count = PARTICLE_COUNT) {
-        for (let i = 0; i < count; i++) {
-            const geo = new THREE.SphereGeometry(0.06 + Math.random() * 0.06, 6, 4);
-            const mat = new THREE.MeshPhysicalMaterial({
-                color: color,
-                emissive: color,
-                emissiveIntensity: 1.0,
-                transparent: true, opacity: 1,
-            });
-            const p = new THREE.Mesh(geo, mat);
-            p.position.copy(position);
-            const angle = Math.random() * Math.PI * 2;
-            const speed = 1.5 + Math.random() * 3;
-            const upSpeed = 2 + Math.random() * 4;
-            p.userData = {
-                vx: Math.cos(angle) * speed,
-                vy: upSpeed,
-                vz: Math.sin(angle) * speed,
-                life: 1.0,
-                decay: 0.8 + Math.random() * 0.8,
-            };
-            scene.add(p);
-            particles.push(p);
-        }
-    }
-
-    function spawnConfetti(position) {
-        const colors = [0xff6b8a, 0xFFD700, 0x7CCD7C, 0x7B68EE, 0xFFB347, 0xff69b4, 0x00bcd4];
-        for (let i = 0; i < CONFETTI_COUNT; i++) {
-            const geo = new THREE.BoxGeometry(0.15, 0.15, 0.02);
-            const mat = new THREE.MeshPhysicalMaterial({
-                color: colors[Math.floor(Math.random() * colors.length)],
-                emissive: 0x222222,
-                emissiveIntensity: 0.5,
-                metalness: 0.5,
-                roughness: 0.3,
-            });
-            const c = new THREE.Mesh(geo, mat);
-            c.position.copy(position);
-            const angle = Math.random() * Math.PI * 2;
-            const speed = 2 + Math.random() * 5;
-            c.userData = {
-                vx: Math.cos(angle) * speed,
-                vy: 4 + Math.random() * 6,
-                vz: Math.sin(angle) * speed,
-                rotSpeed: (Math.random() - 0.5) * 15,
-                life: 1.0,
-                decay: 0.3 + Math.random() * 0.3,
-            };
-            scene.add(c);
-            confettis.push(c);
-        }
-    }
-
-    function updateParticles(dt) {
-        for (let i = particles.length - 1; i >= 0; i--) {
-            const p = particles[i];
-            const d = p.userData;
-            d.vy -= 9.8 * dt;
-            p.position.x += d.vx * dt;
-            p.position.y += d.vy * dt;
-            p.position.z += d.vz * dt;
-            d.life -= d.decay * dt;
-            p.material.opacity = Math.max(0, d.life);
-            p.scale.setScalar(d.life);
-            if (d.life <= 0) {
-                scene.remove(p);
-                p.geometry.dispose();
-                p.material.dispose();
-                particles.splice(i, 1);
-            }
-        }
-        for (let i = confettis.length - 1; i >= 0; i--) {
-            const c = confettis[i];
-            const d = c.userData;
-            d.vy -= 5 * dt;
-            c.position.x += d.vx * dt;
-            c.position.y += d.vy * dt;
-            c.position.z += d.vz * dt;
-            c.rotation.x += d.rotSpeed * dt;
-            c.rotation.z += d.rotSpeed * 0.7 * dt;
-            d.life -= d.decay * dt;
-            c.material.opacity = Math.max(0, d.life);
-            if (d.life <= 0) {
-                scene.remove(c);
-                c.geometry.dispose();
-                c.material.dispose();
-                confettis.splice(i, 1);
-            }
-        }
-    }
-
-    // ============================================================
-    // AUDIO
-    // ============================================================
-    function initAudio() {
-        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-        if (audioCtx.state === 'suspended') audioCtx.resume();
-    }
-
-    function playDripSound() {
-        if (!audioCtx) return;
-        const osc = audioCtx.createOscillator();
-        const gain = audioCtx.createGain();
-        osc.connect(gain);
-        gain.connect(audioCtx.destination);
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(800, audioCtx.currentTime);
-        osc.frequency.exponentialRampToValueAtTime(400, audioCtx.currentTime + 0.15);
-        gain.gain.setValueAtTime(0.2, audioCtx.currentTime);
-        gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.2);
-        osc.start(audioCtx.currentTime);
-        osc.stop(audioCtx.currentTime + 0.2);
-    }
-
-    function playSplatSound() {
-        if (!audioCtx) return;
-        const osc = audioCtx.createOscillator();
-        const gain = audioCtx.createGain();
-        osc.connect(gain);
-        gain.connect(audioCtx.destination);
-        osc.type = 'triangle';
-        osc.frequency.setValueAtTime(300, audioCtx.currentTime);
-        osc.frequency.exponentialRampToValueAtTime(100, audioCtx.currentTime + 0.1);
-        gain.gain.setValueAtTime(0.3, audioCtx.currentTime);
-        gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.15);
-        osc.start(audioCtx.currentTime);
-        osc.stop(audioCtx.currentTime + 0.15);
-    }
-
-    function playMilestoneSound() {
-        if (!audioCtx) return;
-        const notes = [523, 659, 784, 1047];
-        notes.forEach((freq, i) => {
-            const osc = audioCtx.createOscillator();
-            const gain = audioCtx.createGain();
-            osc.connect(gain);
-            gain.connect(audioCtx.destination);
-            osc.type = 'sine';
-            osc.frequency.value = freq;
-            const t = audioCtx.currentTime + i * 0.12;
-            gain.gain.setValueAtTime(0.15, t);
-            gain.gain.exponentialRampToValueAtTime(0.01, t + 0.3);
-            osc.start(t);
-            osc.stop(t + 0.3);
-        });
-    }
-
-    // ============================================================
-    // BUILD SCENE
-    // ============================================================
-    coneGroup = createCone();
-    scene.add(coneGroup);
-
-    machineGroup = createMachine();
-    machineGroup.position.y = MACHINE_Y;
-    scene.add(machineGroup);
-
-    // Decorative floor (faint, far below)
-    const floorGeo = new THREE.CircleGeometry(30, 32);
-    const floorMat = new THREE.MeshPhysicalMaterial({
-        color: 0xf8e0e8, roughness: 0.9, metalness: 0,
-    });
-    const floor = new THREE.Mesh(floorGeo, floorMat);
-    floor.rotation.x = -Math.PI / 2;
-    floor.position.y = CONE_BASE_Y - 1;
-    floor.receiveShadow = true;
-    scene.add(floor);
-
-    // Floating decorative sprinkles around scene
-    const sprinkleColors = [0xff6b8a, 0xFFD700, 0x7CCD7C, 0x7B68EE, 0xFFB347, 0xff69b4];
-    for (let i = 0; i < 30; i++) {
-        const sGeo = new THREE.CapsuleGeometry(0.05, 0.2, 4, 6);
-        const sMat = new THREE.MeshPhysicalMaterial({
-            color: sprinkleColors[i % sprinkleColors.length],
-            emissive: sprinkleColors[i % sprinkleColors.length],
-            emissiveIntensity: 0.5,
-        });
-        const s = new THREE.Mesh(sGeo, sMat);
-        const angle = Math.random() * Math.PI * 2;
-        const dist = 5 + Math.random() * 8;
-        s.position.set(Math.cos(angle) * dist, -2 + Math.random() * 12, Math.sin(angle) * dist);
-        s.rotation.set(Math.random() * Math.PI, Math.random() * Math.PI, Math.random() * Math.PI);
-        s.userData.floatOffset = Math.random() * Math.PI * 2;
-        s.userData.floatSpeed = 0.5 + Math.random() * 1;
-        s.userData.baseY = s.position.y;
-        scene.add(s);
-    }
-
-    // ============================================================
-    // GAME LOGIC
-    // ============================================================
-    function getNextScoopY() {
-        return FIRST_SCOOP_Y + scoopCount * SCOOP_STACK_HEIGHT;
-    }
-
-    function getRandomFlavor() {
-        return FLAVORS[Math.floor(Math.random() * FLAVORS.length)];
-    }
-
-    function dropScoop() {
-        if (!canDrop || dropping) return;
-
-        initAudio();
-        canDrop = false;
-
-        const flavor = getRandomFlavor();
-
-        // Show flavor name
-        const flavorLabel = document.getElementById('flavor-label');
-        flavorLabel.textContent = flavor.name + '口味！';
-        flavorLabel.style.opacity = '1';
-        setTimeout(() => flavorLabel.style.opacity = '0', 1200);
-
-        // Create drip blob at nozzle
-        dripMesh = createDrip(flavor);
-        const nozzleWorldPos = new THREE.Vector3();
-        nozzleTip.getWorldPosition(nozzleWorldPos);
-        dripMesh.position.copy(nozzleWorldPos);
-        dripMesh.scale.set(0.3, 0.3, 0.3);
-        scene.add(dripMesh);
-        dripProgress = 0;
-
-        playDripSound();
-
-        // Animate drip growing, then drop
-        const targetY = getNextScoopY();
-
-        dropping = {
-            phase: 'drip', // drip -> drop -> land
-            mesh: dripMesh,
-            flavor: flavor,
-            targetY: targetY,
-            timer: 0,
-            dripDuration: 0.4,
-        };
-    }
-
-    function onScoopLanded(flavor, targetY) {
-        // Remove drip, create full scoop
-        if (dripMesh) {
-            scene.remove(dripMesh);
-            dripMesh.geometry.dispose();
-            dripMesh.material.dispose();
-            dripMesh = null;
-        }
-
-        const scoop = createScoop(flavor);
-        scoop.position.set(0, targetY, 0);
-        scoop.scale.set(0.5, 0.2, 0.5);
-        scene.add(scoop);
-        scoops.push({ mesh: scoop, baseY: targetY, time: 0 });
-
-        // Squish animation
-        const startTime = performance.now();
-        function animSquish() {
-            const elapsed = (performance.now() - startTime) / 1000;
-            const t = Math.min(elapsed / 0.3, 1);
-            const ease = 1 - Math.pow(1 - t, 3);
-            const bounce = 1 + Math.sin(t * Math.PI * 2) * 0.15 * (1 - t);
-            scoop.scale.set(ease * bounce, ease * SCOOP_SQUISH * bounce, ease * bounce);
-            if (t < 1) requestAnimationFrame(animSquish);
-        }
-        animSquish();
-
-        scoopCount++;
-
-        // Particles
-        spawnParticles(new THREE.Vector3(0, targetY, 0), flavor.color);
-        playSplatSound();
-
-        // Update HUD
-        document.getElementById('score-display').textContent = `🍦 ${scoopCount} 球`;
-
-        // Milestone check
-        const msIdx = MILESTONES.indexOf(scoopCount);
-        if (msIdx !== -1) {
-            showMilestone(MILESTONE_MSGS[msIdx]);
-            spawnConfetti(new THREE.Vector3(0, targetY + 1, 0));
-            playMilestoneSound();
-        }
-
-        // Move camera up to follow
-        cameraTargetY = Math.max(CAM_BASE_Y, targetY - 1);
-
-        // Move machine up to stay above stack
-        const newMachineY = Math.max(MACHINE_Y, targetY + 3.5);
-        machineGroup.position.y = newMachineY;
-
-        // Update shadow camera
-        keyLight.shadow.camera.top = newMachineY + 5;
-
-        // Hide tap hint after first scoop
-        if (scoopCount === 1) {
-            document.getElementById('tap-hint').style.opacity = '0';
-        }
-
-        canDrop = true;
-        dropping = null;
-    }
-
-    function showMilestone(msg) {
-        const el = document.getElementById('milestone');
-        el.textContent = msg;
-        el.style.opacity = '1';
-        el.style.transform = 'translate(-50%, -50%) scale(1.2)';
-        setTimeout(() => {
-            el.style.opacity = '0';
-            el.style.transform = 'translate(-50%, -50%) scale(0)';
-        }, 1500);
-    }
-
-    // ============================================================
-    // MAIN LOOP
-    // ============================================================
-    const clock = new THREE.Clock();
-
-    function animate() {
-        requestAnimationFrame(animate);
-        const dt = Math.min(clock.getDelta(), 0.05);
-        wobbleTime += dt;
-
-        if (!gameStarted) {
-            composer.render();
-            return;
-        }
-
-        // Update dropping scoop
-        if (dropping) {
-            dropping.timer += dt;
-            if (dropping.phase === 'drip') {
-                const t = dropping.timer / dropping.dripDuration;
-                dropping.mesh.scale.setScalar(0.3 + t * 0.7);
-                if (t >= 1) {
-                    dropping.phase = 'drop';
-                    dropping.timer = 0;
-                }
-            } else if (dropping.phase === 'drop') {
-                dropping.mesh.position.y -= DROP_SPEED * dt;
-                // Stretch while falling
-                const fallDist = machineGroup.position.y - dropping.mesh.position.y;
-                const stretch = 1 + fallDist * 0.02;
-                dropping.mesh.scale.set(1 / Math.sqrt(stretch), stretch * 0.8, 1 / Math.sqrt(stretch));
-                if (dropping.mesh.position.y <= dropping.targetY) {
-                    dropping.mesh.position.y = dropping.targetY;
-                    onScoopLanded(dropping.flavor, dropping.targetY);
-                }
-            }
-        }
-
-        // Wobble all scoops
-        scoops.forEach((s, i) => {
-            s.time += dt;
-            const wobbleOffset = Math.sin(wobbleTime * WOBBLE_SPEED + i * 0.5) * WOBBLE_AMOUNT;
-            s.mesh.position.x = wobbleOffset;
-            s.mesh.rotation.z = wobbleOffset * 0.15;
-        });
-
-        // Camera follow
-        camera.position.y += (cameraTargetY - camera.position.y) * CAM_FOLLOW_SPEED * dt;
-        camera.lookAt(0, camera.position.y - 0.5, 0);
-
-        // Floating sprinkles
-        scene.children.forEach(child => {
-            if (child.userData.floatOffset !== undefined) {
-                child.position.y = child.userData.baseY + Math.sin(wobbleTime * child.userData.floatSpeed + child.userData.floatOffset) * 0.3;
-                child.rotation.y += dt * 0.5;
-            }
-        });
-
-        // Particles
-        updateParticles(dt);
-
-        composer.render();
-    }
-
-    // ============================================================
-    // EVENT LISTENERS
-    // ============================================================
-    function onTap(e) {
-        if (!gameStarted) return;
-        e.preventDefault();
-        dropScoop();
-    }
-
-    renderer.domElement.addEventListener('pointerdown', onTap);
-    renderer.domElement.addEventListener('touchstart', (e) => {
-        e.preventDefault();
-        onTap(e);
-    }, { passive: false });
-
-    document.getElementById('start-btn').addEventListener('click', (e) => {
-        e.stopPropagation();
-        initAudio();
-        document.getElementById('title-screen').style.display = 'none';
-        gameStarted = true;
+    // Scoops
+    const scoopR = 14;
+    playerScoops.forEach((s, i) => {
+      const sy = -scoopR - i * (scoopR*1.4);
+      ctx.fillStyle = s.color;
+      ctx.beginPath(); ctx.arc(0, sy, scoopR, 0, Math.PI*2); ctx.fill();
+      ctx.strokeStyle = adjustColor(s.color, -30);
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      // Highlight
+      ctx.fillStyle = 'rgba(255,255,255,0.35)';
+      ctx.beginPath(); ctx.arc(-4, sy-4, scoopR*0.4, 0, Math.PI*2); ctx.fill();
     });
 
-    window.addEventListener('resize', () => {
-        camera.aspect = window.innerWidth / window.innerHeight;
-        camera.updateProjectionMatrix();
-        renderer.setSize(window.innerWidth, window.innerHeight);
-        composer.setSize(window.innerWidth, window.innerHeight);
-        fxaaPass.uniforms['resolution'].value.set(1 / window.innerWidth, 1 / window.innerHeight);
+    ctx.restore();
+  }
+
+  // Feedback animations
+  let feedbackEmojis = [];
+
+  function spawnFeedback(x, y, emoji, count) {
+    for (let i = 0; i < count; i++) {
+      feedbackEmojis.push({
+        x: x + (Math.random()-0.5)*60,
+        y: y,
+        vy: -2 - Math.random()*3,
+        vx: (Math.random()-0.5)*2,
+        emoji,
+        life: 1,
+        size: 24 + Math.random()*16,
+      });
+    }
+  }
+
+  function updateFeedback(dt) {
+    feedbackEmojis = feedbackEmojis.filter(f => {
+      f.x += f.vx;
+      f.y += f.vy;
+      f.vy += 0.05;
+      f.life -= dt * 0.8;
+      return f.life > 0;
     });
+  }
 
-    // ============================================================
-    // START
-    // ============================================================
-    animate();
+  function drawFeedback() {
+    feedbackEmojis.forEach(f => {
+      ctx.globalAlpha = Math.max(0, f.life);
+      ctx.font = `${f.size}px serif`;
+      ctx.textAlign = 'center';
+      ctx.fillText(f.emoji, f.x, f.y);
+    });
+    ctx.globalAlpha = 1;
+  }
 
-    </script>
+  // --- MAIN DRAW LOOP ---
+  let lastTime = 0;
+  function draw(timestamp) {
+    const dt = Math.min((timestamp - lastTime)/1000, 0.1);
+    lastTime = timestamp;
+
+    resize();
+    const shopLevel = DAYS[currentDay] ? DAYS[currentDay].shopLevel : 0;
+    drawShop(shopLevel);
+
+    if (gameActive) {
+      const floorY = H * 0.72;
+      const counterY = floorY - 68;
+      const custX = W * 0.5;
+      const custY = counterY - 20;
+
+      // Customer animation
+      if (animState === 'entering') {
+        animProgress += dt * 2;
+        const t = Math.min(animProgress, 1);
+        const startX = W + 60;
+        const cx = startX + (custX - startX) * easeOutBack(t);
+        drawCustomer(cx, custY, 1, currentCustomerFace, currentCustomerColor, false);
+        if (t >= 1) { animState = 'waiting'; }
+      }
+      else if (animState === 'waiting') {
+        // Idle bob
+        const bob = Math.sin(Date.now()/400) * 3;
+        drawCustomer(custX, custY + bob, 1, currentCustomerFace, currentCustomerColor, true);
+      }
+      else if (animState === 'happy') {
+        animProgress += dt * 2;
+        if (animProgress < 0.1) {
+          spawnFeedback(custX, custY-60, '🎉', 2);
+          spawnFeedback(custX, custY-60, '💕', 1);
+        }
+        const t = Math.min(animProgress, 1);
+        const cx = custX + (W + 60 - custX) * easeInBack(Math.max(0, (t-0.4)/0.6));
+        if (t < 0.4) {
+          // Happy face
+          drawCustomer(custX, custY - t*20, 1 + t*0.1, '😍', currentCustomerColor, false);
+          // Thank you text
+          ctx.textAlign = 'center';
+          ctx.font = `bold ${18}px 'Fredoka One', cursive`;
+          ctx.fillStyle = '#4CAF50';
+          ctx.fillText('Thank you! 💕', custX, custY - 80);
+        } else {
+          drawCustomer(cx, custY, 1, '😍', currentCustomerColor, false);
+        }
+        if (t >= 1) {
+          animState = 'idle';
+          pickCustomerLook();
+          setTimeout(() => nextCustomer(), 300);
+        }
+      }
+      else if (animState === 'angry') {
+        animProgress += dt * 2;
+        if (animProgress < 0.1) {
+          spawnFeedback(custX, custY-60, '😤', 2);
+        }
+        const t = Math.min(animProgress, 1);
+        // Shake
+        const shake = t < 0.5 ? Math.sin(t*40)*6 : 0;
+        drawCustomer(custX + shake, custY, 1, '😠', '#FF5252', t < 0.6);
+        if (t < 0.6) {
+          ctx.textAlign = 'center';
+          ctx.font = `bold 16px 'Fredoka One', cursive`;
+          ctx.fillStyle = '#FF5252';
+          ctx.fillText("That's wrong! 😤", custX, custY - 80);
+        }
+        if (t >= 1) {
+          animState = 'waiting'; // same customer, try again
+          animProgress = 0;
+          if (wrongCount >= 3) {
+            endDay(false);
+          }
+        }
+      }
+
+      // Player's ice cream (on counter)
+      drawPlayerIceCream(W*0.5, floorY - 10);
+
+      // Scoop count indicator
+      if (playerScoops.length > 0) {
+        ctx.textAlign = 'center';
+        ctx.font = `bold 14px 'Nunito', sans-serif`;
+        ctx.fillStyle = '#7B5EA7';
+        ctx.fillText(`${playerScoops.length} scoop${playerScoops.length>1?'s':''}`, W*0.5, floorY + 20);
+      }
+    }
+
+    updateFeedback(dt);
+    drawFeedback();
+
+    requestAnimationFrame(draw);
+  }
+
+  // --- HELPERS ---
+  function roundRect(ctx, x, y, w, h, r) {
+    if (typeof r === 'number') r = [r,r,r,r];
+    ctx.beginPath();
+    ctx.moveTo(x+r[0], y);
+    ctx.lineTo(x+w-r[1], y);
+    ctx.quadraticCurveTo(x+w, y, x+w, y+r[1]);
+    ctx.lineTo(x+w, y+h-r[2]);
+    ctx.quadraticCurveTo(x+w, y+h, x+w-r[2], y+h);
+    ctx.lineTo(x+r[3], y+h);
+    ctx.quadraticCurveTo(x, y+h, x, y+h-r[3]);
+    ctx.lineTo(x, y+r[0]);
+    ctx.quadraticCurveTo(x, y, x+r[0], y);
+    ctx.closePath();
+  }
+
+  function easeOutBack(t) {
+    const c1 = 1.70158;
+    const c3 = c1 + 1;
+    return 1 + c3 * Math.pow(t-1,3) + c1 * Math.pow(t-1,2);
+  }
+  function easeInBack(t) {
+    const c1 = 1.70158;
+    const c3 = c1 + 1;
+    return c3*t*t*t - c1*t*t;
+  }
+
+  function adjustColor(hex, amount) {
+    hex = hex.replace('#','');
+    let r = parseInt(hex.substring(0,2),16);
+    let g = parseInt(hex.substring(2,4),16);
+    let b = parseInt(hex.substring(4,6),16);
+    r = Math.max(0,Math.min(255,r+amount));
+    g = Math.max(0,Math.min(255,g+amount));
+    b = Math.max(0,Math.min(255,b+amount));
+    return '#'+[r,g,b].map(c=>c.toString(16).padStart(2,'0')).join('');
+  }
+
+  function isLightColor(hex) {
+    hex = hex.replace('#','');
+    const r = parseInt(hex.substring(0,2),16);
+    const g = parseInt(hex.substring(2,4),16);
+    const b = parseInt(hex.substring(4,6),16);
+    return (r*0.299+g*0.587+b*0.114) > 180;
+  }
+
+  // --- START RENDER LOOP ---
+  requestAnimationFrame(draw);
+
+  // --- PUBLIC API ---
+  return {
+    startGame() {
+      initAudio();
+      currentDay = 0;
+      score = 0;
+      skipCount = 3;
+      this.showDayIntro();
+    },
+
+    showTutorial() {
+      showScreen('tutorialScreen');
+    },
+    hideTutorial() {
+      showScreen('menuScreen');
+    },
+
+    showDayIntro() {
+      showScreen('dayIntroScreen');
+      const dc = DAYS[currentDay];
+      document.getElementById('dayTitle').textContent = `Day ${currentDay+1}`;
+      document.getElementById('dayInfo').textContent =
+        `Customers: ${dc.customers} · Flavors: ${dc.flavors} · ⏱${dc.timer}s`;
+      const nfb = document.getElementById('newFlavorBadge');
+      const sub = document.getElementById('shopUpgradeBadge');
+      if (dc.newFlavor) {
+        const fi = FLAVORS.find(f=>f.name===dc.newFlavor);
+        nfb.textContent = `🆕 New flavor: ${fi.emoji} ${dc.newFlavor}!`;
+        nfb.style.display = 'inline-block';
+      } else { nfb.style.display = 'none'; }
+      if (currentDay > 0 && dc.shopLevel !== DAYS[currentDay-1].shopLevel) {
+        sub.textContent = `🏪 Upgrade: ${SHOP_NAMES[dc.shopLevel]}`;
+        sub.style.display = 'inline-block';
+      } else { sub.style.display = 'none'; }
+    },
+
+    startDay() {
+      showScreen(null);
+      const dc = DAYS[currentDay];
+      dayScore = 0;
+      customersServed = 0;
+      wrongCount = 0;
+      timer = dc.timer;
+      customerQueue = [];
+      for (let i = 0; i < dc.customers + 3; i++) {
+        customerQueue.push(generateOrder(dc));
+      }
+      customerIndex = -1;
+      playerScoops = [];
+      playerContainer = 'cone';
+      gameActive = true;
+      feedbackEmojis = [];
+
+      updateFlavorBar();
+      updateContainerToggle();
+      updateHUD();
+
+      document.getElementById('hud').style.display = 'flex';
+      document.getElementById('gameUI').classList.remove('hidden');
+
+      pickCustomerLook();
+      nextCustomer();
+      startTimer();
+      if (musicOn) startBgMusic();
+    },
+
+    serve,
+    clearCone() { clearCone(); },
+
+    skipLevel() {
+      if (skipCount <= 0) {
+        alert('No skips remaining!');
+        return;
+      }
+      skipCount--;
+      currentDay++;
+      if (currentDay >= DAYS.length) {
+        showScreen('winScreen');
+        stopBgMusic();
+      } else {
+        this.showDayIntro();
+      }
+    },
+
+    restartGame() {
+      currentDay = 0;
+      score = 0;
+      skipCount = 3;
+      gameActive = false;
+      stopBgMusic();
+      showScreen('menuScreen');
+    },
+
+    nextDay() {
+      currentDay++;
+      if (currentDay >= DAYS.length) {
+        showScreen('winScreen');
+        playServeGood();
+        setTimeout(()=>{ playServeGood(); }, 300);
+        stopBgMusic();
+      } else {
+        this.showDayIntro();
+      }
+    },
+
+    toggleMusic() {
+      initAudio();
+      musicOn = !musicOn;
+      document.getElementById('musicBtn').textContent = musicOn ? '🎵' : '🔇';
+      if (musicOn && gameActive) startBgMusic();
+      else stopBgMusic();
+    },
+  };
+})();
+
+</script>
+
 </body>
 </html>
